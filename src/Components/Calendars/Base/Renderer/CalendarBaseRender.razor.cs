@@ -1369,7 +1369,15 @@ namespace Syncfusion.Blazor.Toolkit.Calendars.Internal
 
         private async Task TriggerMonthViewNavigationAsync(MouseEventArgs? eventArgs)
         {
-            await InvokeVoidAsync(Parent!._animationJsModule!, Parent._animationJsInProcessModule!, "animate", [TableBodyEle, Animate]).ConfigureAwait(true);
+            if (Parent is null || IsDisposed)
+            {
+                return;
+            }
+            await InvokeVoidAsync(Parent._animationJsModule, Parent._animationJsInProcessModule, "animate", [TableBodyEle, Animate]).ConfigureAwait(true);
+            if (IsDisposed)
+            {
+                return;
+            }
             IsNavigation = true;
             await RenderMonthsAsync(eventArgs).ConfigureAwait(false);
             await TriggerNavigateAsync(eventArgs).ConfigureAwait(false);
@@ -1760,12 +1768,16 @@ namespace Syncfusion.Blazor.Toolkit.Calendars.Internal
         /// </summary>
         internal async Task NavigateToAsync(CalendarView view, TValue? dateValue, MouseEventArgs? args = null)
         {
-            if (Parent is null)
+            if (Parent is null || IsDisposed)
             {
                 return;
             }
             DateTime date = ConvertDate(dateValue);
             await MinMaxUpdateAsync(Parent.Value!).ConfigureAwait(false);
+            if (Parent is null || IsDisposed)
+            {
+                return;
+            }
             UpdateCurrentDateWithinBounds(date);
             CalendarView effectiveView = DetermineEffectiveView(view);
             await SwitchViewAsync(GetViewNumber(effectiveView.ToString()), args).ConfigureAwait(false);

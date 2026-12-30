@@ -85,6 +85,29 @@ namespace Syncfusion.Blazor.Toolkit
         /// <exclude />
         private bool IsListRendered { get; set; }
 
+        private PopupObjectArgs? _timeOpenArgs;
+
+        private bool _calendarCloseReportPending;
+
+        private string? _resolvedTimePopupWidth;
+
+        private bool ShouldResolveTimePopupWidth => string.IsNullOrWhiteSpace(Width) ? IsDevice : IsPercentageWidth;
+
+        private bool IsPercentageWidth
+        {
+            get
+            {
+                string? width = Width?.Trim();
+                return width is not null &&
+                    width.EndsWith("%", StringComparison.Ordinal) &&
+                    double.TryParse(width[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+            }
+        }
+
+        private string? TimeListPopupWidth => ShouldResolveTimePopupWidth
+            ? _resolvedTimePopupWidth
+            : string.IsNullOrWhiteSpace(Width) ? null : Width;
+
         /// <summary>
         /// Gets or sets the ARIA active descendant ID for accessibility support in the time list.
         /// </summary>
@@ -714,15 +737,15 @@ namespace Syncfusion.Blazor.Toolkit
             }
         }
 
-        /// <summary>
-        /// Handles the client-side rendering of popups for both date and time selection.
-        /// </summary>
-        /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-        /// <remarks>
-        /// This method determines whether to render a date picker popup or time selection list popup based on the current state.
-        /// It manages the popup container classes and invokes appropriate client-side JavaScript methods for popup rendering.
-        /// The method handles different rendering scenarios for date selection calendar and time selection list.
-        /// </remarks>
+        private const string POPUPS = "_popup";
+        private const string TIME_POPUPS = "_timepopup";
+
+        private readonly Dictionary<string, object> _popupRootAttributes = new() { ["dir"] = "ltr" };
+
+        private string CalendarRootClass => IsExtendedDevicePopup() ? SfBaseUtils.RemoveClass(RootClass ?? default!, "e-datetimepicker") ?? default! : RootClass!;
+
+        private string ListRootClass => IsExtendedDevicePopup() ? SfBaseUtils.AddClass(RootClass ?? default!, "e-datetimepicker") ?? default! : RootClass!;
+
         /// <exclude/>
         protected override async Task ClientPopupRenderAsync()
         {
@@ -737,7 +760,7 @@ namespace Syncfusion.Blazor.Toolkit
                 IsListRender = true;
                 DatePickerClientProps<TValue> options = GetClientProperties();
                 StateHasChanged();
-                await InvokeVoidAsync(_datePickerJsModule, _datePickerJsInProcessModule, "renderPopup", [DataId, PopupElement, PopupHolderEle, PopupEventArgs, options, Step, ScrollTo ?? default]).ConfigureAwait(true);
+                await InvokeVoidAsync(_datePickerJsModule, _datePickerJsInProcessModule, "renderTimeList", [DataId, ID + TIME_POPUPS, options, Step, ScrollTo ?? default]).ConfigureAwait(true);
             }
         }
 
@@ -755,6 +778,11 @@ namespace Syncfusion.Blazor.Toolkit
         /// <exclude/>
         protected override async Task<PopupObjectArgs> InvokeOpenEventAsync(bool isOpen, EventArgs? args = null)
         {
+            if (isOpen && _timeOpenArgs is not null)
+            {
+                return _timeOpenArgs;
+            }
+
             PopupObjectArgs openEventArgs = new()
             {
                 Cancel = false,
@@ -768,6 +796,15 @@ namespace Syncfusion.Blazor.Toolkit
 
             PopupEventArgs = new DatePickerPopupArgs { AppendTo = IsDevice ? MODEL : BODY, Cancel = false, Event = args is null ? new() : args, PreventDefault = false };
             await SfBaseUtils.InvokeEventAsync(isOpen ? OnOpen : OnClose, openEventArgs).ConfigureAwait(false);
+            if (isOpen && !IsDatePickerPopup && !openEventArgs.Cancel)
+            {
+                _resolvedTimePopupWidth = null;
+                if (ShouldResolveTimePopupWidth)
+                {
+                    _resolvedTimePopupWidth = await InvokeAsync<string>(_datePickerJsModule!, _datePickerJsInProcessModule!, "resolveTimeListPopupWidth", [DataId, Width]).ConfigureAwait(false);
+                }
+            }
+
             return openEventArgs;
         }
 
@@ -793,6 +830,19 @@ namespace Syncfusion.Blazor.Toolkit
                 }
 
                 await Task.Delay(10).ConfigureAwait(false); // set the delay for prevent the icon click action.
+                await WaitForDeviceModeAsync().ConfigureAwait(false);
+                IsDevice = SyncfusionService is not null && SyncfusionService.IsDeviceMode;
+                if (IsCalendarRender && !IsListRender)
+                {
+                    // The time list's OnOpen runs before the calendar closes; a canceled open leaves the calendar open.
+                    _timeOpenArgs = await InvokeOpenEventAsync(true, eventArgs).ConfigureAwait(false);
+                    if (_timeOpenArgs.Cancel)
+                    {
+                        _timeOpenArgs = null;
+                        return;
+                    }
+                }
+
                 if (IsDevice)
                 {
                     _ = SfBaseUtils.UpdateDictionary(READONLYATTR, true, InputHtmlAttributes);
@@ -811,7 +861,15 @@ namespace Syncfusion.Blazor.Toolkit
                 {
                     if (IsCalendarRender)
                     {
+                        // The calendar's close report can arrive after the time list has opened; IsStaleCloseReport ignores it.
+                        _calendarCloseReportPending = true;
                         await HidePopupAsync(eventArgs).ConfigureAwait(false);
+                        if (IsCalendarRender)
+                        {
+                            _calendarCloseReportPending = false;
+                            _timeOpenArgs = null;
+                            return;
+                        }
                     }
 
                     ContainerClass = SfBaseUtils.AddClass(ContainerClass, INPUTFOCUS);
@@ -822,6 +880,7 @@ namespace Syncfusion.Blazor.Toolkit
 
                     await SetReadOnlyFocusAsync().ConfigureAwait(false);
                     await OpenPopupAsync(eventArgs).ConfigureAwait(false);
+                    _timeOpenArgs = null;
                 }
             }
         }
@@ -879,6 +938,22 @@ namespace Syncfusion.Blazor.Toolkit
                     PreviousElementValue = IslamicValueAsString;
                 }
             }
+        }
+
+        /// <summary>
+        /// Reports whether a calendar close report from the client belongs to a surface that the time list has already replaced.
+        /// </summary>
+        /// <returns>A <c>bool</c> value that is <c>true</c> when the report must leave the popup state unchanged.</returns>
+        /// <exclude/>
+        protected override bool IsStaleCloseReport()
+        {
+            if (!_calendarCloseReportPending)
+            {
+                return false;
+            }
+
+            _calendarCloseReportPending = false;
+            return ShowPopupList;
         }
 
         /// <summary>

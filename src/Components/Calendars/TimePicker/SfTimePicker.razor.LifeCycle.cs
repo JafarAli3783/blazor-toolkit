@@ -258,17 +258,7 @@ namespace Syncfusion.Blazor.Toolkit
             {
                 try
                 {
-                    TimePickerClientProps<TValue> options = new()
-                    {
-                        EnableRtl = SyncfusionService!._options.EnableRtl,
-                        ZIndex = ZIndex,
-                        KeyConfigs = KeyConfigs,
-                        Value = Value!,
-                        Width = Width,
-                        Step = Step,
-                        ScrollTo = ScrollTo
-                    };
-                    object[] destroyArgs = [DataId, PopupElement, PopupHolderEle, new PopupEventArgs() { Cancel = false }, options];
+                    object[] destroyArgs = [DataId];
                     await InvokeVoidAsync(_timePickerJsModule!, _timePickerJsInProcessModule!, "destroy", destroyArgs, TaskScheduler.Current).ConfigureAwait(false);
                 }
                 catch (JSDisconnectedException)

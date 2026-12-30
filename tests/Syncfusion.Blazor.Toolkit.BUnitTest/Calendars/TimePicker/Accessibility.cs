@@ -4,12 +4,12 @@ using Syncfusion.Blazor.Toolkit;
 
 namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
 {
-    public class TimePickerAccessibility: BunitTestContext
+    public class TimePickerAccessibility: Syncfusion.Blazor.Toolkit.Tests.Popup.PopupJsMock
     {
         [Fact(Timeout = 10000)]
         public async Task DefaultAccessibility()
         {
-            var Timepicker = RenderComponent<SfTimePicker<DateTime?>>();
+            var Timepicker = Render<SfTimePicker<DateTime?>>();
             var inputElement = Timepicker.Find("input");
             // Input element Accessibility
             Assert.Equal("combobox", inputElement.GetAttribute("role"));
@@ -24,7 +24,7 @@ namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
             Assert.Equal("false", inputElement.GetAttribute("aria-expanded"));
             // Popup element's Accessibility
             await Timepicker.Instance.ShowPopupAsync();
-            var popupEle = Timepicker.Find(".e-popup-wrapper");
+            var popupEle = Timepicker.Find(".e-popup.e-timepicker");
             Assert.Contains("e-popup", popupEle.ClassName);
             Assert.Contains("e-timepicker", popupEle.ClassName);
             var ulEle = popupEle.QuerySelector("ul");
@@ -38,11 +38,11 @@ namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
         [Fact(Timeout = 10000)]
         public async Task InputElementWhenPopupOpen()
         {
-            var Timepicker = RenderComponent<SfTimePicker<DateTime?>>();
+            var Timepicker = Render<SfTimePicker<DateTime?>>();
             var inputElement = Timepicker.Find("input");
             // Input element Accessibility when opening the popup
             await Timepicker.Instance.ShowPopupAsync();
-            var popupEle = Timepicker.Find(".e-popup-wrapper");
+            var popupEle = Timepicker.Find(".e-popup.e-timepicker");
             Assert.Contains("e-popup", popupEle.ClassName);
             Assert.Contains("e-timepicker", popupEle.ClassName);
             Assert.Equal("dialog", inputElement.GetAttribute("aria-haspopup"));
@@ -51,14 +51,14 @@ namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
         [Fact(Timeout = 10000)]
         public async Task InputAndPopupWhenValueSelected()
         {
-            var Timepicker = RenderComponent<SfTimePicker<DateTime?>>(parameters => parameters.
+            var Timepicker = Render<SfTimePicker<DateTime?>>(parameters => parameters.
             Add(calendar => calendar.Value, new DateTime(2020, 1, 1, 00, 30, 00)));
             var inputElement = Timepicker.Find("input");
             // Input element Accessibility when predefined value
             Assert.Equal("false", inputElement.GetAttribute("aria-invalid"));
             // li element Accesibility when predefined value
             await Timepicker.Instance.ShowPopupAsync();
-            var popupEle = Timepicker.Find(".e-popup-wrapper");
+            var popupEle = Timepicker.Find(".e-popup.e-timepicker");
             Assert.Contains("e-popup", popupEle.ClassName);
             Assert.Contains("e-timepicker", popupEle.ClassName);
             var ulEle = popupEle.QuerySelector("ul");
@@ -72,7 +72,7 @@ namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
         [Fact(Timeout = 10000)]
         public async Task InValidValue()
         {
-            var Timepicker = RenderComponent<SfTimePicker<DateTime>>(param => param
+            var Timepicker = Render<SfTimePicker<DateTime>>(param => param
                 .Add(p => p.Value, new DateTime(2020, 1, 1, 00, 30, 00))
                 .Add(p => p.Min, new DateTime(2020, 1, 1, 08, 30, 00))
                 .Add(p => p.Max, new DateTime(2020, 1, 1, 10, 30, 00))

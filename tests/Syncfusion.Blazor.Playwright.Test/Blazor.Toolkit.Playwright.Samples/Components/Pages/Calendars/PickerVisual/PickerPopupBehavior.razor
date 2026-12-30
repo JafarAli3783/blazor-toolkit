@@ -1,0 +1,42 @@
+@page "/picker-popup-behavior"
+
+@using Syncfusion.Blazor.Toolkit;
+
+<h3>Picker popup behavior (outside click, day selection, Today)</h3>
+
+<button id="outside-target" type="button">Outside target</button>
+
+<div id="wrapper-bh-fixed">
+  <SfDatePicker TValue="DateTime?" Id="bh-fixed" Value="FixedDate" Min="MinDate" Max="MaxDate" Format="MM/dd/yyyy" Width="280px" />
+</div>
+
+<div id="wrapper-bh-today">
+  <SfDatePicker TValue="DateTime?" Id="bh-today" Value="TodayDate" Format="MM/dd/yyyy" Width="280px" />
+</div>
+
+<div id="wrapper-zi-dp">
+  <SfDatePicker TValue="DateTime?" Id="zi-dp" ZIndex="2000" Value="FixedDate" Format="MM/dd/yyyy" Width="280px" />
+</div>
+
+<div id="wrapper-zd-dp">
+  <SfDatePicker TValue="DateTime?" Id="zd-dp" Value="FixedDate" Format="MM/dd/yyyy" Width="280px" />
+</div>
+
+<div id="wrapper-zi-tp">
+  <SfTimePicker TValue="DateTime?" Id="zi-tp" ZIndex="2000" Value="FixedDate" Width="280px" />
+</div>
+
+<div id="wrapper-zi-dtp">
+  <SfDateTimePicker TValue="DateTime?" Id="zi-dtp" ZIndex="2000" Value="FixedDate" Width="280px" />
+</div>
+
+<div id="wrapper-zd-dtp">
+  <SfDateTimePicker TValue="DateTime?" Id="zd-dtp" Value="FixedDate" Width="280px" />
+</div>
+
+@code {
+    private static readonly DateTime FixedDate = new(2024, 5, 15);
+    private static readonly DateTime MinDate = new(2024, 1, 1);
+    private static readonly DateTime MaxDate = new(2024, 12, 31);
+    private static readonly DateTime TodayDate = DateTime.Today;
+}

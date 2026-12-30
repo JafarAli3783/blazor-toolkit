@@ -37,12 +37,31 @@
         @ChildContent
     </CascadingValue>
 </SfInputBase>
-@if (this.ShowPopupCalendar)
+@if (this.IsDevice)
 {
     <CascadingValue Value="@this">
-        <div @ref="@PopupHolderEle" class="@POPUPHOLDER">
-            <div @ref="@PopupElement" class="@RootClass @PopupContainer @POPUP" id="@(ID)_popup" role="dialog" aria-label="@Localizer["Datepicker"]" aria-modal='@(IsDevice && !IsExtendedDevicePopup() ? "true" : null)'>
-                <div class="@CalendarClass">
+        <SfPopup ZIndex="@ZIndex" Id="@(ID + POPUPS)" Visible="@ShowPopupCalendar" Placement="PopupPlacement.Center" Role="dialog" AriaLabel="@Localizer["Datepicker"]" HtmlAttributes="@DevicePopupAttributes" CssClass="@(RootClass + " " + DevicePopupClass + " " + POPUP + " e-datepicker-sfpopup")" ShowBackdrop="true" InitialFocusBehavior="InitialFocusBehavior.None" DismissOnOutsideClick="false" CloseOnEscape="false">
+            @if (ShowPopupCalendar)
+            {
+                @CalendarBody
+            }
+        </SfPopup>
+    </CascadingValue>
+}
+else
+{
+    <CascadingValue Value="@this">
+        <SfPopup ZIndex="@ZIndex" Id="@(ID + POPUPS)" Visible="@ShowPopupCalendar" Anchor="@PopupAnchor.FromElement(ContainerElement)" Placement="PopupPlacement.BottomStart" Distance="4" Collision="PopupCollision.FlipFit" Role="dialog" AriaLabel="@Localizer["Datepicker"]" HtmlAttributes="@_popupRootAttributes" CssClass="@(RootClass + " " + PopupContainer + " " + POPUP + " e-datepicker-sfpopup")" InitialFocusBehavior="InitialFocusBehavior.None" ShowAnimation="@(new PopupAnimationSettings { Effect = PopupAnimationEffect.Fade, Duration = 300 })">
+            @if (ShowPopupCalendar)
+            {
+                @CalendarBody
+            }
+        </SfPopup>
+    </CascadingValue>
+}
+
+@code {
+    private RenderFragment CalendarBody => @<div class="@CalendarClass">
                     @if (this.IsDevice)
                     {
                         <div class="@MODELHEADER">
@@ -77,8 +96,5 @@
                             <CalendarBaseRender @ref="CalendarBaseInstance" TValue="TValue" MultiSelection="false" CalendarMode="@this.CalendarMode"></CalendarBaseRender>
                         </CascadingValue>
                     }
-                </div>
-            </div>
-        </div>
-    </CascadingValue>
+                </div>;
 }

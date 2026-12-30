@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test.describe('DateTimePicker - Calendar & Time UI', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:5000/datetimepicker-test');
-    await page.waitForLoadState('networkidle');
+    await page.goto('http://localhost:5000/datetimepicker-test', { waitUntil: 'commit' });
+    await expect(page.locator('#interactive-ready')).toHaveAttribute('data-ready', 'true');
   });
 
   test('open calendar popup via date icon click', async ({ page }) => {

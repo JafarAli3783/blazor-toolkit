@@ -5,17 +5,17 @@ using Syncfusion.Blazor.Toolkit;
 namespace Syncfusion.Blazor.Toolkit.Tests.Calendars.TimePicker
 {
     
-    public class PublicMethods: BunitTestContext
+    public class PublicMethods: Syncfusion.Blazor.Toolkit.Tests.Popup.PopupJsMock
     {
         [Fact(Timeout = 10000)]
         public async Task ShowMethod()
         {
-            var Timepicker = RenderComponent<SfTimePicker<DateTime>>(parameters => parameters
+            var Timepicker = Render<SfTimePicker<DateTime>>(parameters => parameters
                .Add(val => val.Value, new DateTime(2020, 1, 1))
                .Add(p => p.Format, "hh:mm tt") // Force 12-hour format with AM/PM
             );
             await Timepicker.Instance.ShowPopupAsync();
-            var popupEle = Timepicker.Find(".e-popup-wrapper");
+            var popupEle = Timepicker.Find(".e-popup.e-timepicker");
             Assert.Contains("e-popup", popupEle.ClassName);
             Assert.Contains("e-timepicker", popupEle.ClassName);
             var ulEle = popupEle.QuerySelector("ul");

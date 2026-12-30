@@ -6,8 +6,6 @@ const DatePickerInternal = (function () {
     var HALFPOSITION = 2;
     var POPUP_CONTAINER = 'e-popup-wrapper';
     var POPUP = 'e-popup';
-    var OVERFLOW = 'e-date-overflow';
-    var TIME_OVERFLOW = 'e-time-overflow';
     var CONENT = 'e-content';
     var CONTENT = CONENT;
     var FOOTER_CONTAINER = 'e-footer-container';
@@ -21,8 +19,6 @@ const DatePickerInternal = (function () {
     var DAY = 'e-day';
     var TODAY = 'e-today';
     var BTN = 'e-btn';
-    var OFFSETVALUE = 4;
-    var OPENDURATION = 300;
     var INPUTCONTAINER = 'e-input-group';
     var ARIA_ACTIVE_DESCENDANT = 'aria-activedescendant';
     var LISTCLASS = 'e-list-item';
@@ -31,8 +27,6 @@ const DatePickerInternal = (function () {
     var MONTH = new Date().getMonth();
     var YEAR = new Date().getFullYear();
     var CSS_CLASSES = {
-        DATE_MODAL: 'e-date-modal',
-        MOBILE_WRAP: 'e-datepick-mob-popup-wrap',
         POPUP_EXPAND: 'e-popup-expand',
         NAVIGATION: 'e-navigation',
         ACTIVE: 'e-active',
@@ -161,64 +155,99 @@ const DatePickerInternal = (function () {
             }
         };
         // tslint:disable
-        SfDatePicker.prototype.renderPopup = function (popupElement, popupHolderEle, openEventArgs, options, step, scrollTo) {
-            this.options = options;
-            if (this.options.enableMask) this.maskObj.isPopupOpen = true;
-            this.popupHolder = popupHolderEle;
-            if (popupElement) {
-                var oldPopupEle = document.getElementById(popupElement.id);
-                if (oldPopupEle) {
-                    sfBlazorToolkit.base.detach(oldPopupEle);
-                }
+        // Desktop calendar setup. SfPopup owns mounting, positioning, visibility and animation; this binds the calendar
+        // inside the SfPopup root found by id. No Popup object is created and no node is moved.
+        SfDatePicker.prototype.lockBodyScroll = function () {
+            if (sfBlazorToolkit.base.isNullOrUndefined(this.savedBodyOverflow)) {
+                this.savedBodyOverflow = document.body.style.overflow;
             }
-            this.createCalendar(popupElement, options);
-            if (sfBlazorToolkit.base.Browser.isDevice && sfBlazorToolkit.base.isNullOrUndefined(this.mobilePopupContainer)) {
-                this.mobilePopupContainer = sfBlazorToolkit.base.createElement('div', { className: CSS_CLASSES.MOBILE_WRAP });
-                sfBlazorToolkit.base.setStyleAttribute(this.mobilePopupContainer, { '-ms-flex-align': 'center', 'align-items': 'center', 'display': '-ms-flexbox',
-                    'display': 'flex', '-ms-flex-direction': 'column', 'flex-direction': 'column', 'height': '100%', '-ms-flex-pack': 'center', 'justify-content': 'center',
-                    'left': '0', 'max-height': '100%', 'position': 'fixed', 'top': '0', 'width': '100%', 'z-index': '1002' });
-                document.body.appendChild(this.mobilePopupContainer);
-            }
-            const appendToElement = openEventArgs.appendTo === 'model' && this.mobilePopupContainer ? this.mobilePopupContainer : document.body;
-            appendToElement.appendChild(this.popupContainer);
-            if (!this.options.isDatePopup && this.popupContainer) {
-                var popupListItem = this.popupContainer.querySelectorAll('.e-list-item');
-                if (popupListItem && popupListItem.length > 0) {
-                    for (var i = 0; i < popupListItem.length; i++) {
-                        sfBlazorToolkit.base.EventHandler.add(popupListItem[i], MOUSEOVER, this.mouseOverHandler, this);
-                    }
-                }
-            }
-            this.popupObj.refreshPosition(this.element);
-            if (!options.isDatePopup) {
-                this.setScrollPosition();
-                if (!sfBlazorToolkit.base.isNullOrUndefined(scrollTo) && this.checkDateValue(new Date(scrollTo)) && !sfBlazorToolkit.base.isNullOrUndefined(this.popupContainer) && !(this.popupContainer.querySelector('.e-navigation') || this.popupContainer.querySelector('.e-active'))) {
-                    this.setScrollTo(step, scrollTo);
-                }
-            }
-            var openAnimation = {
-                name: 'FadeIn',
-                duration: sfBlazorToolkit.base.Browser.isDevice ? 0 : OPENDURATION
-            };
-            const anim = new sfBlazorToolkit.Animation(openAnimation);
-            this.popupObj.show(anim, this.options.zIndex === 1000 ? this.element : null);
-            this.setOverlayIndex(this.mobilePopupContainer, this.popupObj.element, this.modal, sfBlazorToolkit.base.Browser.isDevice);
-            sfBlazorToolkit.base.EventHandler.add(document, MOUSE_TOUCH_EVENT, this.documentHandler, this);
-            this.bindPopupTabHandler(); 
-            if (this.popupContainer.classList.contains(CSS_CLASSES.POPUP_EXPAND)) {
-                var modelHeader = this.popupContainer.querySelector('.e-model-header');
-                var modelTodayButton = this.popupContainer.querySelector('button.e-today');
-                modelTodayButton.classList.add('e-outline');
-                modelHeader.insertBefore(modelTodayButton, modelHeader.firstChild);
+            document.body.style.overflow = 'hidden';
+        };
+
+        SfDatePicker.prototype.unlockBodyScroll = function () {
+            if (!sfBlazorToolkit.base.isNullOrUndefined(this.savedBodyOverflow)) {
+                document.body.style.overflow = this.savedBodyOverflow;
+                this.savedBodyOverflow = null;
             }
         };
-        SfDatePicker.prototype.setOverlayIndex = function (popupContainer, popupElement, modal, isDevice) {
-            if (isDevice && !sfBlazorToolkit.base.isNullOrUndefined(popupElement) && !sfBlazorToolkit.base.isNullOrUndefined(modal) && !sfBlazorToolkit.base.isNullOrUndefined(popupContainer)) {
-                const parsed = parseInt(popupElement.style.zIndex, 10);
-                const index = !isNaN(parsed) && parsed ? parsed : 1000;
-                modal.style.zIndex = String(index - 1);
-                popupContainer.style.zIndex = String(index);
+
+        SfDatePicker.prototype.renderCalendar = function (popupRootId, options) {
+            var popupContainer = document.getElementById(popupRootId);
+            if (!popupContainer) {
+                return false;
             }
+            var calendarElement = popupContainer.querySelector(':scope > .e-popup-content > *');
+            if (!calendarElement) {
+                return false;
+            }
+            var tableBodyElement = calendarElement.querySelector(TBODY);
+            var calendarTableBody = calendarElement.querySelector(TABLE + ' ' + TBODY);
+            if (!tableBodyElement || !calendarTableBody) {
+                return false;
+            }
+
+            this.options = options;
+            if (this.options.enableMask) this.maskObj.isPopupOpen = true;
+            this.isSfPopupSurface = true;
+            this.popupContainer = popupContainer;
+            this.calendarElement = calendarElement;
+            this.tableBodyElement = tableBodyElement;
+            calendarTableBody.className = '';
+            if (sfBlazorToolkit.base.Browser.isDevice) {
+                this.lockBodyScroll();
+                this.iconRight = parseInt(window.getComputedStyle(this.calendarElement.querySelector('.e-header .e-prev')).marginRight, 10) > 16 ? true : false;
+                this.touchModule = new sfBlazorToolkit.Touch(this.calendarElement.children[1], {
+                    swipe: this.calendarScrollHandler.bind(this)
+                });
+                sfBlazorToolkit.base.EventHandler.add(this.calendarElement.children[1], 'touchstart', this.touchStartHandler, this);
+            }
+            if (document.activeElement === this.element) {
+                this.bindFocusedCellHighlight();
+            }
+            sfBlazorToolkit.base.EventHandler.add(document, MOUSE_TOUCH_EVENT, this.documentHandler, this);
+            this.bindPopupTabHandler();
+            return true;
+        };
+        SfDatePicker.prototype.bindFocusedCellHighlight = function () {
+            this.calendarElement.querySelector('.e-calendar-content-table').addEventListener('focus', function (e) {
+                var focusedDate = e.target.querySelector('tr td.e-focused-date');
+                var selectedDate = e.target.querySelector('tr td.e-selected');
+                if (focusedDate && !focusedDate.classList.contains('e-focused-cell')) {
+                    focusedDate.classList.add('e-focused-cell');
+                }
+                else if (selectedDate && !selectedDate.classList.contains('e-focused-cell')) {
+                    selectedDate.classList.add('e-focused-cell');
+                }
+            });
+            this.calendarElement.querySelector('.e-calendar-content-table').addEventListener('blur', function (e) {
+                var focusedDate = e.target.querySelector('tr td.e-focused-date');
+                var selectedDate = e.target.querySelector('tr td.e-selected');
+                if (focusedDate && focusedDate.classList.contains('e-focused-cell')) {
+                    focusedDate.classList.remove('e-focused-cell');
+                }
+                else if (selectedDate && selectedDate.classList.contains('e-focused-cell')) {
+                    selectedDate.classList.remove('e-focused-cell');
+                }
+            });
+        };
+        SfDatePicker.prototype.renderTimeList = function (listElement, options, step, scrollTo) {
+            this.options = options;
+            this.isSfPopupSurface = true;
+            // The SfPopup content wrapper is the scroll container for the time list.
+            this.popupContainer = listElement.querySelector(':scope > .e-popup-content');
+            if (sfBlazorToolkit.base.Browser.isDevice) {
+                this.lockBodyScroll();
+            }
+            var popupListItem = this.popupContainer.querySelectorAll('.e-list-item');
+            for (var i = 0; i < popupListItem.length; i++) {
+                sfBlazorToolkit.base.EventHandler.add(popupListItem[i], MOUSEOVER, this.mouseOverHandler, this);
+            }
+            this.setScrollPosition();
+            if (!sfBlazorToolkit.base.isNullOrUndefined(scrollTo) && this.checkDateValue(new Date(scrollTo)) && !(this.popupContainer.querySelector('.e-navigation') || this.popupContainer.querySelector('.e-active'))) {
+                this.setScrollTo(step, scrollTo);
+            }
+            sfBlazorToolkit.base.EventHandler.add(document, MOUSE_TOUCH_EVENT, this.documentHandler, this);
+            this.bindPopupTabHandler();
         };
         SfDatePicker.prototype.closePopup = function (closeEventArgs, options) {
             this.options = options;
@@ -254,94 +283,6 @@ const DatePickerInternal = (function () {
         };
         SfDatePicker.prototype.touchStartHandler = function (e) {
             this.isTouchstart = true;
-        };
-        SfDatePicker.prototype.createCalendar = function (popupElement, options) {
-            var _this = this;
-            this.popupContainer = popupElement;
-            this.calendarElement = this.popupContainer.firstElementChild;
-            this.tableBodyElement = this.calendarElement.querySelector(TBODY);
-            var modelClassName = '' + ROOT + ' ' + CSS_CLASSES.DATE_MODAL;
-            var modelOverflow = OVERFLOW;
-            if (!options.isDatePopup) {
-                modelClassName = CSS_CLASSES.DATETIMEPICKER + ' e-time-modal';
-                modelOverflow = TIME_OVERFLOW;
-            }
-            else {
-                this.calendarElement.querySelector(TABLE + ' ' + TBODY).className = '';
-            }
-            if (sfBlazorToolkit.base.Browser.isDevice && sfBlazorToolkit.base.isNullOrUndefined(this.modal)) {
-                this.modal = sfBlazorToolkit.base.createElement('div', { className: modelClassName });
-                document.body.style.overflow = "hidden";
-                sfBlazorToolkit.base.setStyleAttribute(this.modal, { 'background-color': 'rgba(0, 0, 0, .4)', 'height': '100%', 'left': '0',
-                    'opacity': '.5', 'pointer-events': 'auto', 'position': 'fixed', 'top': '0', 'width': '100%' });
-                this.modal.style.display = 'block';
-                document.body.appendChild(this.modal);
-            }
-            this.popupObj = new sfBlazorToolkit.popups.Popup(this.popupContainer, {
-                width: options.isDatePopup ? 'auto' : this.setPopupWidth(this.options.width),
-                relateTo: sfBlazorToolkit.base.Browser.isDevice ? document.body : this.containerElement,
-                position: sfBlazorToolkit.base.Browser.isDevice ? { X: 'center', Y: 'center' } : { X: 'left', Y: 'bottom' },
-                offsetY: OFFSETVALUE,
-                targetType: 'container',
-                enableRtl: options.enableRtl,
-                zIndex: options.zIndex,
-                collision: sfBlazorToolkit.base.Browser.isDevice ? { X: 'fit', Y: 'fit' } : { X: 'flip', Y: 'flip' },
-                open: function () {
-                    if (sfBlazorToolkit.base.Browser.isDevice) {
-                        _this.iconRight = parseInt(window.getComputedStyle(_this.calendarElement.querySelector('.e-header .e-prev')).marginRight, 10) > 16 ? true : false;
-                        _this.touchModule = new sfBlazorToolkit.Touch(_this.calendarElement.children[1], {
-                            swipe: _this.calendarScrollHandler.bind(_this)
-                        });
-                        sfBlazorToolkit.base.EventHandler.add(_this.calendarElement.children[1], 'touchstart', _this.touchStartHandler, _this);
-                    }
-                    if (document.activeElement === _this.element && options.isDatePopup) {
-                        _this.calendarElement.querySelector('.e-calendar-content-table').addEventListener('focus', function (e) {
-                            var focusedDate = e.target.querySelector('tr td.e-focused-date');
-                            var selectedDate = e.target.querySelector('tr td.e-selected');
-                            if (focusedDate && !focusedDate.classList.contains('e-focused-cell')) {
-                                focusedDate.classList.add('e-focused-cell');
-                            }
-                            else if (selectedDate && !selectedDate.classList.contains('e-focused-cell')) {
-                                selectedDate.classList.add('e-focused-cell');
-                            }
-                        });
-                        _this.calendarElement.querySelector('.e-calendar-content-table').addEventListener('blur', function (e) {
-                            var focusedDate = e.target.querySelector('tr td.e-focused-date');
-                            var selectedDate = e.target.querySelector('tr td.e-selected');
-                            if (focusedDate && focusedDate.classList.contains('e-focused-cell')) {
-                                focusedDate.classList.remove('e-focused-cell');
-                            }
-                            else if (selectedDate && selectedDate.classList.contains('e-focused-cell')) {
-                                selectedDate.classList.remove('e-focused-cell');
-                            }
-                        });
-                    }
-                }, close: function () {
-                    _this.popupHolder.appendChild(_this.popupContainer);
-                    if (_this.popupObj) {
-                        _this.popupObj.destroy();
-                    }
-                    if (!_this.isDisposed) {
-                        // eslint-disable-next-line @typescript-eslint/no-empty-function
-                        _this.dotNetRef.invokeMethodAsync(CLOSE_POPUP).catch(function () { });
-                    }
-                    _this.popupObj = null;
-                }, targetExitViewport: function () {
-                    if (!sfBlazorToolkit.base.Browser.isDevice && !_this.isDisposed) {
-                        _this.dotNetRef.invokeMethodAsync(HIDE_POPUP, null);
-                    }
-                }
-            });
-            if (!options.isDatePopup) {
-                if (this.popupContainer.classList.contains(CSS_CLASSES.POPUP_EXPAND)) {
-                    this.popupObj.element.style.maxHeight = '100%';
-                    this.popupObj.element.style.width = '100%';
-                    this.popupObj.element.style.display = 'flex';
-                }
-                else {
-                    this.popupObj.element.style.maxHeight = POPUPDIMENSION;
-                }
-            }
         };
         SfDatePicker.prototype.getPopupHeight = function () {
             const height = parseInt(POPUPDIMENSION, 10);
@@ -411,29 +352,19 @@ const DatePickerInternal = (function () {
         SfDatePicker.prototype.closeEventCallback = function (eventArgs) {
             var preventArgs = eventArgs;
             this.unbindPopupTabHandler();
-            if (this.isCalendar() && !preventArgs.cancel && this.popupObj) {
-                if (this.popupContainer) {
-                    var popupListItem = this.popupContainer.querySelectorAll('.e-list-item');
-                    if (popupListItem && popupListItem.length > 0) {
-                        for (var i = 0; i < popupListItem.length; i++) {
-                            sfBlazorToolkit.base.EventHandler.remove(popupListItem[i], MOUSEOVER, this.mouseOverHandler);
-                        }
-                    }
+            if (this.isSfPopupSurface && !this.isCalendar() && !preventArgs.cancel && this.popupContainer) {
+                var listItems = this.popupContainer.querySelectorAll('.e-list-item');
+                for (var j = 0; j < listItems.length; j++) {
+                    sfBlazorToolkit.base.EventHandler.remove(listItems[j], MOUSEOVER, this.mouseOverHandler);
                 }
-                this.popupObj.hide();
             }
-            if (sfBlazorToolkit.base.Browser.isDevice && this.modal) {
-                this.modal.style.display = 'none';
-                this.modal.outerHTML = '';
-                this.modal = null;
+            if (this.isSfPopupSurface && !preventArgs.cancel && !this.isDisposed) {
+                // Desktop: SfPopup owns visibility. Report the close so C# sets Visible to false.
+                this.dotNetRef.invokeMethodAsync(CLOSE_POPUP).catch(function () { });
             }
             if (sfBlazorToolkit.base.Browser.isDevice) {
-                sfBlazorToolkit.base.removeClass(document.body, OVERFLOW);
-                sfBlazorToolkit.base.removeClass(document.body, TIME_OVERFLOW);
-                if (!sfBlazorToolkit.base.isNullOrUndefined(this.mobilePopupContainer)) {
-                    this.mobilePopupContainer.remove();
-                    this.mobilePopupContainer = null;
-                }
+                // Device: SfPopup owns the backdrop and the dialog wrapper. The picker releases its body scroll lock.
+                this.unlockBodyScroll();
             }
             sfBlazorToolkit.base.EventHandler.remove(document, MOUSE_TOUCH_EVENT, this.documentHandler);
             if (sfBlazorToolkit.base.Browser.isDevice && this.options.allowEdit && !this.options.readonly) {
@@ -442,8 +373,9 @@ const DatePickerInternal = (function () {
         };
         SfDatePicker.prototype.documentHandler = function (e) {
             const target = e.target;
-            const popupObjExists = !sfBlazorToolkit.base.isNullOrUndefined(this.popupObj) && this.popupObj.element;
-            if (popupObjExists && (this.containerElement.contains(target) || (this.popupObj.element && this.popupObj.element.contains(target))) && e.type !== 'touchstart') {
+            const popupRoot = this.popupContainer;
+            const popupObjExists = !sfBlazorToolkit.base.isNullOrUndefined(popupRoot);
+            if (popupObjExists && (this.containerElement.contains(target) || popupRoot.contains(target)) && e.type !== 'touchstart') {
                 e.preventDefault();
             }
             const clearElement = this.containerElement ? this.containerElement.querySelector('.' + CSS_CLASSES.CLEAR_ICON) : null;
@@ -452,28 +384,44 @@ const DatePickerInternal = (function () {
             if (target === clearElement && selectedElement) {
                 sfBlazorToolkit.base.removeClass(this.tableBodyElement.querySelector('.e-selected'), SELECTED);
             }
-            const isInsideDatePopup = sfBlazorToolkit.base.closest(target, '.' + ROOT + '.' + POPUP_CONTAINER);
-            const isInsideDateTimePopup = sfBlazorToolkit.base.closest(target, '.' + CSS_CLASSES.DATETIMEPICKER + '.' + POPUP_CONTAINER);
-            const isInsideInputContainer = sfBlazorToolkit.base.closest(target, '.' + INPUTCONTAINER) === this.containerElement;
-            if (!isInsideDatePopup && !isInsideDateTimePopup && !isInsideInputContainer && !target.classList.contains(DAY) && !this.isDisposed) {
+            if (this.isDisposed) {
+                return;
+            }
+            const pointerAction = this.getPopupPointerAction(target, dateValue);
+            if (pointerAction === 'outside') {
                 this.dotNetRef.invokeMethodAsync(HIDE_POPUP, e);
                 this.element.focus();
             }
-            else if (isInsideDatePopup) {
+            else if (pointerAction === 'selectedDay' || pointerAction === 'today') {
+                this.dotNetRef.invokeMethodAsync(HIDE_POPUP, e);
+            }
+        };
+        // Picker-owned policy for a document pointer event while the calendar is open. Returns 'outside' for a pointer
+        // outside the popup and the input container, 'selectedDay' or 'today' for a choice that closes the popup, or null.
+        // Only the document handler registered by the SfPopup render paths calls it; it does not register or move any handler.
+        SfDatePicker.prototype.getPopupPointerAction = function (target, dateValue) {
+            const isInsideDatePopup = sfBlazorToolkit.base.closest(target, '.' + ROOT + '.' + POPUP_CONTAINER);
+            const isInsideDateTimePopup = sfBlazorToolkit.base.closest(target, '.' + CSS_CLASSES.DATETIMEPICKER + '.' + POPUP_CONTAINER);
+            const isInsideInputContainer = sfBlazorToolkit.base.closest(target, '.' + INPUTCONTAINER) === this.containerElement;
+            if (!isInsideDatePopup && !isInsideDateTimePopup && !isInsideInputContainer && !target.classList.contains(DAY)) {
+                return 'outside';
+            }
+            if (isInsideDatePopup) {
                 if (target.classList.contains(DAY)
-                    && !sfBlazorToolkit.base.isNullOrUndefined(e.target.parentElement)
-                    && e.target.parentElement.classList.contains(SELECTED)
+                    && !sfBlazorToolkit.base.isNullOrUndefined(target.parentElement)
+                    && target.parentElement.classList.contains(SELECTED)
                     && sfBlazorToolkit.base.closest(target, '.' + CONENT)
-                    && sfBlazorToolkit.base.closest(target, '.' + CONENT).classList.contains('e-' + this.options.depth.toLowerCase()) && !this.isDisposed) {
-                    this.dotNetRef.invokeMethodAsync(HIDE_POPUP, e);
+                    && sfBlazorToolkit.base.closest(target, '.' + CONENT).classList.contains('e-' + this.options.depth.toLowerCase())) {
+                    return 'selectedDay';
                 }
-                else if (sfBlazorToolkit.base.closest(target, '.' + FOOTER_CONTAINER)
+                if (sfBlazorToolkit.base.closest(target, '.' + FOOTER_CONTAINER)
                     && target.classList.contains(TODAY)
                     && target.classList.contains(BTN)
-                    && (+new Date(dateValue) === +this.generateTodayVal(new Date(dateValue))) && !this.isDisposed) {
-                    this.dotNetRef.invokeMethodAsync(HIDE_POPUP, e);
+                    && (+new Date(dateValue) === +this.generateTodayVal(new Date(dateValue)))) {
+                    return 'today';
                 }
             }
+            return null;
         };
         SfDatePicker.prototype.generateTodayVal = function (value) {
             var tempValue = new Date();
@@ -541,13 +489,7 @@ const DatePickerInternal = (function () {
                 return;
             }
             this._popupTabHandler = function (e) {
-                if (!_this.popupObj || !_this.popupContainer) {
-                    return;
-                }
-                if (e.key !== 'Tab' || e.shiftKey) {
-                    return;
-                }
-                if (document.activeElement !== _this.element) {
+                if (!_this.shouldMoveFocusToTitle(e)) {
                     return;
                 }
                 e.preventDefault();
@@ -564,6 +506,18 @@ const DatePickerInternal = (function () {
             };
             sfBlazorToolkit.base.EventHandler.add(this.element, 'keydown', this._popupTabHandler, this);
             this._popupTabHandlerBound = true;
+        };
+
+        // Picker-owned policy for a keydown on the input while the calendar is open: true only for a forward Tab
+        // that starts on the input. Shift+Tab and Tab with the calendar closed are left to the browser.
+        SfDatePicker.prototype.shouldMoveFocusToTitle = function (e) {
+            if (!this.popupContainer) {
+                return false;
+            }
+            if (e.key !== 'Tab' || e.shiftKey) {
+                return false;
+            }
+            return document.activeElement === this.element;
         };
 
         SfDatePicker.prototype.unbindPopupTabHandler = function () {
@@ -648,14 +602,38 @@ export function updateCurrentValue(dataId, currentValueAsString) {
     }
 }
 
-/**
- * Render popup for the instance.
- */
-export function renderPopup(dataId, popupElement, popupHolderEle, openEventArgs, options, step, scrollTo) {
+export function renderTimeList(dataId, popupRootId, options, step, scrollTo) {
     var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
-    if (!sfBlazorToolkit.base.isNullOrUndefined(instance) && popupElement && popupHolderEle) {
-        instance.renderPopup(popupElement, popupHolderEle, openEventArgs, options, step, scrollTo);
+    var listElement = document.getElementById(popupRootId);
+    if (!sfBlazorToolkit.base.isNullOrUndefined(instance) && listElement) {
+        instance.renderTimeList(listElement, options, step, scrollTo);
     }
+}
+
+/**
+ * Resolves the width required by the time-list popup when it must match its input container.
+ * @param {string} dataId - Component instance identifier
+ * @param {string|null} width - Optional percentage width to resolve against the input container
+ * @returns {string} The resolved CSS width in pixels
+ */
+export function resolveTimeListPopupWidth(dataId, width) {
+    var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
+    if (!instance || !instance.containerElement) {
+        throw new Error('Cannot resolve time-list popup width because the picker container is unavailable.');
+    }
+    var containerWidth = instance.containerElement.getBoundingClientRect().width;
+    var popupWidth = width && width.indexOf('%') > -1
+        ? containerWidth * parseFloat(width) / 100
+        : containerWidth;
+    return popupWidth + 'px';
+}
+
+export function renderCalendar(dataId, popupRootId, options) {
+    var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
+    if (!sfBlazorToolkit.base.isNullOrUndefined(instance)) {
+        return instance.renderCalendar(popupRootId, options);
+    }
+    return false;
 }
 
 /**
@@ -674,20 +652,10 @@ export function closePopup(dataId, closeEventArgs, options) {
 export function focusIn(dataId, isReadOnly) {
     var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
     if (!sfBlazorToolkit.base.isNullOrUndefined(instance)) {
-        if (document.activeElement !== instance.element) {
-            setTimeout(function () {
-                if (isReadOnly) {
-                    instance.element.setAttribute('readonly', 'true');
-                }
-                if (instance && instance.element) {
-                    instance.element.focus();
-                }
-            }, 100);
+        if (isReadOnly) {
+            instance.element.setAttribute('readonly', 'true');
         }
-        else {
-            if (isReadOnly) {
-                instance.element.setAttribute('readonly', 'true');
-            }
+        if (document.activeElement !== instance.element) {
             instance.element.focus();
         }
     }
@@ -753,13 +721,9 @@ export function removeFloatLabelSize(dataId) {
     }
 }
 
-export function destroy(dataId, popupElement, popupHolderEle, closeEventArgs, options) {
+export function destroy(dataId) {
     var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
     if (!sfBlazorToolkit.base.isNullOrUndefined(instance)) {
-        if (popupElement && popupElement instanceof HTMLElement && (popupHolderEle || instance.popupObj)) {
-            instance.isDisposed = true;
-            instance.closePopup(closeEventArgs, options);
-        }
         instance.destroy();
     }
 }

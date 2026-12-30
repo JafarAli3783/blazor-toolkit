@@ -25,6 +25,11 @@ namespace Syncfusion.Blazor.Toolkit
     {
         internal const string SHORTDATE = "M/d/yy";
 
+        internal override bool ShouldImportTextBoxModule => false;
+
+        /// <summary>Gets a value indicating whether the Today button is rendered ahead of the calendar header (DatePicker full-screen device popup).</summary>
+        internal virtual bool TodayButtonLeadsHeader => false;
+
         internal DateTime CalendarBase_Max { get; set; }
         internal DateTime CalendarBase_Min { get; set; }
         internal Dictionary<string, string> CustomizedDates { get; set; } = [];

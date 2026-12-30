@@ -121,6 +121,8 @@ namespace Syncfusion.Blazor.Toolkit
         {
             if (!((!Disabled && Readonly) || Disabled))
             {
+                await WaitForDeviceModeAsync().ConfigureAwait(false);
+                IsDevice = SyncfusionService is not null && SyncfusionService.IsDeviceMode;
                 if (IsDevice)
                 {
                     CalendarClass = SfBaseUtils.AddClass(CalendarClass, DEVICE);
@@ -339,6 +341,8 @@ namespace Syncfusion.Blazor.Toolkit
                 IsDateIconClicked = false;
             }
             await ClosePopupElementAsync().ConfigureAwait(false);
+            // A JS-invoked close does not re-render by itself; push the closed Visible state to SfPopup on every device.
+            await InvokeAsync(StateHasChanged).ConfigureAwait(false);
         }
 
         /// <summary>

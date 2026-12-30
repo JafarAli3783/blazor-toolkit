@@ -9,22 +9,20 @@ namespace Syncfusion.Blazor.Toolkit
     {
         /// <summary>
         /// Returns the DOM element id that the input's <c>aria-owns</c> attribute should point to
-        /// while a popup is open. Both the calendar popup and the time-list popup share the same
-        /// DOM id suffix (<c>_popup</c>, matching the <c>id="@(ID)_popup"</c> declarations in
-        /// <c>SfDateTimePicker.razor</c>), so we delegate to the base implementation which returns
-        /// the same <c>ID + "_popup"</c> id.
+        /// while a popup is open. The calendar popup uses <c>{ID}_popup</c>; the time-list popup uses
+        /// its own stable <c>{ID}_timepopup</c> id, matching the <c>Id</c> of its <c>SfPopup</c> in
+        /// <c>SfDateTimePicker.razor</c>.
         /// </summary>
         /// <returns>The element id that <c>aria-owns</c> should reference.</returns>
         /// <remarks>
-        /// Earlier revisions of this override returned <c>_popups</c> / <c>_timepopup</c>, but the
-        /// rendered DOM uses <c>_popup</c> for both popups, which left <c>aria-owns</c> pointing at
-        /// a non-existent id and triggered axe-core's <c>aria-valid-attr-value</c> (critical) rule.
-        /// Overriding is still useful to lock the behaviour at this level so future drift in the
-        /// base class does not silently change the DateTimePicker's accessibility contract.
+        /// The two surfaces must not share a root id: the time list opens while the calendar root is
+        /// still being torn down, and a shared id made the list open on the closing calendar's root
+        /// (FEAT-0004 task 8, approved R15.8). A mismatched target would trigger axe-core's
+        /// <c>aria-valid-attr-value</c> rule.
         /// </remarks>
         protected override string GetAriaOwnsTarget()
         {
-            return base.GetAriaOwnsTarget();
+            return IsDatePickerPopup ? base.GetAriaOwnsTarget() : ID + TIME_POPUPS;
         }
         /// <summary>
         /// Opens the date picker popup to show the calendar for date selection.
