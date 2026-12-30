@@ -96,6 +96,8 @@ namespace Syncfusion.Blazor.Toolkit
         {
             if (!((!Disabled && Readonly) || Disabled))
             {
+                await WaitForDeviceModeAsync().ConfigureAwait(false);
+                IsDevice = SyncfusionService is not null && SyncfusionService.IsDeviceMode;
                 await GenerateListAsync().ConfigureAwait(false);
                 bool isCancelled = false;
                 if (!string.IsNullOrEmpty(CurrentValueAsString))
@@ -117,9 +119,16 @@ namespace Syncfusion.Blazor.Toolkit
                 }
                 if (!isCancelled)
                 {
+                    _resolvedPopupWidth = null;
+                    if (ShouldResolvePopupWidth)
+                    {
+                        _resolvedPopupWidth = await InvokeAsync<string>(_timePickerJsModule!, _timePickerJsInProcessModule!, "resolveTimeListPopupWidth", [DataId, Width]).ConfigureAwait(false);
+                    }
+
                     IsListRendered = true;
                     await Task.Delay(POPUP_SHOW_DELAY_MS).ConfigureAwait(false);
                     ShowPopupList = true;
+                    await SetListOpenStateAsync(true).ConfigureAwait(true);
                     if (!string.IsNullOrEmpty(AriaActiveDescendantID))
                     {
                         _ = SfBaseUtils.UpdateDictionary(ARIA_ACTIVE_DESCENDANT, AriaActiveDescendantID, InputHtmlAttributes);
@@ -191,12 +200,29 @@ namespace Syncfusion.Blazor.Toolkit
                 TimeIcon = SfBaseUtils.RemoveClass(TimeIcon, ACTIVE);
                 await InvokeVoidAsync(_timePickerJsModule!, _timePickerJsInProcessModule!, "closePopup", [DataId, PopupEventArgs, options]).ConfigureAwait(true);
                 IsListRender = false;
+                // SfPopup owns the surface now: the legacy close callback that used to commit this state is gone.
+                await ClosePopupActionAsync().ConfigureAwait(false);
+                await InvokeAsync(StateHasChanged).ConfigureAwait(false);
             }
         }
 
         #endregion
 
         #region JSInterop Methods
+
+        /// <summary>
+        /// Records the committed open state of the time list in the picker's client script, which reads it for keyboard and outside-click policy.
+        /// </summary>
+        /// <param name="isOpen">A value indicating whether the time list is open.</param>
+        /// <returns>A <see cref="Task"/> that represents the asynchronous operation.</returns>
+        private async Task SetListOpenStateAsync(bool isOpen)
+        {
+            if (!IsRendered || IsDisposed)
+            {
+                return;
+            }
+            await InvokeVoidAsync(_timePickerJsModule, _timePickerJsInProcessModule, "setListOpen", [DataId, isOpen, ID + POPUPS]).ConfigureAwait(true);
+        }
 
         /// <summary>
         /// A JS interop method that shows the TimePicker popup.

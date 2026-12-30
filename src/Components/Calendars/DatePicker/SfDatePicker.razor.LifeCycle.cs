@@ -381,8 +381,7 @@ namespace Syncfusion.Blazor.Toolkit
             }
             try
             {
-                object?[] destroyArgs = [DataId, null, null, new PopupEventArgs() { Cancel = false }, GetClientProperties()];
-                await InvokeVoidAsync(_datePickerJsModule!, _datePickerJsInProcessModule!, "destroy", destroyArgs).ConfigureAwait(false);
+                await InvokeVoidAsync(_datePickerJsModule!, _datePickerJsInProcessModule!, "destroy", [DataId]).ConfigureAwait(false);
             }
             catch (JSDisconnectedException)
             {

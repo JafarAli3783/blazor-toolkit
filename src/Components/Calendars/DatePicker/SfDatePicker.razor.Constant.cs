@@ -66,7 +66,6 @@ namespace Syncfusion.Blazor.Toolkit
         private const int INPUT_UPDATE_DELAY_MS = 10;
         private const int DEVICE_READONLY_DELAY_MS = 10;
         private const int POPUP_HIDE_DELAY_MS = 20;
-        private const int FOCUS_TRANSITION_DELAY_MS = 5;
         private const int VALUE_SYNC_DELAY_MS = 50;
 
         /// <summary>

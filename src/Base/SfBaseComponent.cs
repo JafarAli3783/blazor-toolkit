@@ -240,6 +240,10 @@ namespace Syncfusion.Blazor.Toolkit
             {
                 // Ignore: The circuit disconnected (e.g., page reload) before JS disposal could complete.
             }
+            catch (TaskCanceledException)
+            {
+                // Ignore: The circuit or WebAssembly runtime canceled pending JS disposal interop during teardown.
+            }
             DotnetObjectReference?.Dispose();
             GC.SuppressFinalize(this);
         }
@@ -614,10 +618,29 @@ namespace Syncfusion.Blazor.Toolkit
             if (SyncfusionService is not null && SyncfusionService.IsFirstResource)
             {
                 SyncfusionService.IsFirstResource = false;
-                // isDevice() returns a bool unless a JS caller explicitly asks for the legacy object.
-                // Deserializing that object fails in trimmed/AOT WASM with DeserializeNoConstructor.
-                SyncfusionService.IsDeviceMode = await InvokeAsync<bool>(_baseJsModule!, _baseJsInProcessModule!, "isDevice").ConfigureAwait(false);
+                try
+                {
+                    // isDevice() returns a bool unless a JS caller explicitly asks for the legacy object.
+                    // Deserializing that object fails in trimmed/AOT WASM with DeserializeNoConstructor.
+                    SyncfusionService.IsDeviceMode = await InvokeAsync<bool>(_baseJsModule!, _baseJsInProcessModule!, "isDevice").ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _ = SyncfusionService.DeviceModeReady.TrySetException(ex);
+                    throw;
+                }
+                _ = SyncfusionService.DeviceModeReady.TrySetResult(SyncfusionService.IsDeviceMode);
             }
+        }
+
+        /// <summary>
+        /// Waits until device-mode detection for this circuit has completed.
+        /// </summary>
+        /// <returns>A task that completes with the detection result, or faults if detection failed.</returns>
+        /// <exclude />
+        internal Task WaitForDeviceModeAsync()
+        {
+            return SyncfusionService is null ? Task.CompletedTask : SyncfusionService.DeviceModeReady.Task;
         }
 
         /// <exclude />

@@ -95,6 +95,30 @@ namespace Syncfusion.Blazor.Toolkit
         protected const string POPUPEXPAND = "e-popup-expand";
 
         /// <summary>
+        /// Specifies the maximum height of the desktop time list, matching the legacy popup dimension.
+        /// </summary>
+        private const string POPUP_DIMENSION = "240px";
+
+        private string? _resolvedPopupWidth;
+
+        private bool ShouldResolvePopupWidth => string.IsNullOrWhiteSpace(Width) ? IsDevice : IsPercentageWidth;
+
+        private bool IsPercentageWidth
+        {
+            get
+            {
+                string? width = Width?.Trim();
+                return width is not null &&
+                    width.EndsWith("%", StringComparison.Ordinal) &&
+                    double.TryParse(width[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+            }
+        }
+
+        private string? PopupWidth => ShouldResolvePopupWidth
+            ? _resolvedPopupWidth
+            : !string.IsNullOrWhiteSpace(Width) ? SfBaseUtils.FormatUnit(Width) : null;
+
+        /// <summary>
         /// Specifies the CSS class for the modal header in popup.
         /// </summary>
         /// <value>A string constant containing the CSS class "e-model-header".</value>
@@ -284,20 +308,6 @@ namespace Syncfusion.Blazor.Toolkit
         /// <remarks>This property contains the mask format used for input validation and display when EnableMask is enabled.</remarks>
         /// <exclude/>
         internal string CurrentMaskFormat { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Gets or sets the element reference for the popup container.
-        /// </summary>
-        /// <value>An ElementReference pointing to the popup DOM element.</value>
-        /// <remarks>This property provides direct access to the popup DOM element for JavaScript interop.</remarks>
-        internal ElementReference PopupElement { get; set; }
-
-        /// <summary>
-        /// Gets or sets the element reference for the popup holder container.
-        /// </summary>
-        /// <value>An ElementReference pointing to the popup holder DOM element.</value>
-        /// <remarks>This property provides access to the popup holder element used for positioning and styling.</remarks>
-        internal ElementReference PopupHolderEle { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the value was changed by keyboard input.
@@ -681,27 +691,16 @@ namespace Syncfusion.Blazor.Toolkit
         /// Renders the popup on the client side when the popup list is ready to be displayed.
         /// </summary>
         /// <returns>A <see cref="Task"/> representing the asynchronous popup rendering operation.</returns>
-        /// <remarks>
-        /// This method coordinates with JavaScript to render the time selection popup, including
-        /// positioning, styling, and event handling setup. It's called when the popup needs to be shown.
-        /// </remarks>
+        /// <summary>
+        /// Marks the time list as rendered once the popup is requested. The list itself is rendered by <c>SfPopup</c>.
+        /// </summary>
+        /// <exclude />
         private async Task ClientPopupRenderAsync()
         {
             if (ShowPopupList && IsListRendered)
             {
                 IsListRendered = false;
-                TimePickerClientProps<TValue> options = new()
-                {
-                    EnableRtl = SyncfusionService!._options.EnableRtl,
-                    ZIndex = ZIndex,
-                    KeyConfigs = KeyConfigs,
-                    Value = Value!,
-                    Width = Width is not null ? SfBaseUtils.FormatUnit(Width) : default!,
-                    Step = Step,
-                    ScrollTo = ScrollTo
-                };
                 await Task.Delay(CLIENT_POPUP_RENDER_DELAY_MS).ConfigureAwait(false);
-                await InvokeVoidAsync(_timePickerJsModule!, _timePickerJsInProcessModule!, "renderPopup", [DataId, PopupElement, PopupHolderEle, PopupEventArgs, options]).ConfigureAwait(true);
                 IsListRender = true;
             }
         }
@@ -1012,6 +1011,7 @@ namespace Syncfusion.Blazor.Toolkit
 
             IsListRender = false;
             ShowPopupList = false;
+            await SetListOpenStateAsync(false).ConfigureAwait(true);
             if (IsDevice && !Readonly)
             {
                 InputHtmlAttributes = RemoveAttributes(READ_ONLY, InputHtmlAttributes);
@@ -2110,6 +2110,22 @@ namespace Syncfusion.Blazor.Toolkit
             return IsDevice && !string.IsNullOrEmpty(PopupContainer) && PopupContainer.Contains(POPUPEXPAND, StringComparison.Ordinal);
         }
 
+        /// <summary>Root attributes of the desktop surface: the picker list is always left to right.</summary>
+        /// <exclude/>
+        private readonly Dictionary<string, object> _popupRootAttributes = new() { ["dir"] = "ltr" };
+
+        /// <summary>Root attributes of the device surface: the legacy dialog is modal unless it is the extended popup.</summary>
+        /// <exclude/>
+        protected Dictionary<string, object> DevicePopupAttributes => IsExtendedDevicePopup()
+            ? new() { ["dir"] = "ltr" }
+            : new() { ["dir"] = "ltr", ["aria-modal"] = "true" };
+
+        /// <summary>Root class of the device surface: the full-screen class is applied from the current device state.</summary>
+        /// <exclude/>
+        protected string DevicePopupClass => IsDevice && FullScreen
+            ? SfBaseUtils.AddClass(PopupContainer ?? string.Empty, POPUPEXPAND)
+            : PopupContainer ?? string.Empty;
+
         /// <summary>
         /// Handles the popup close operation when the close icon in fullscreen mobile popup is clicked.
         /// </summary>
@@ -2122,6 +2138,16 @@ namespace Syncfusion.Blazor.Toolkit
         protected async Task PopupCloseHandlerAsync()
         {
             await HidePopupAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Scrolls the open desktop time list so the selected time is in view.
+        /// </summary>
+        /// <param name="args">The popup opened event arguments.</param>
+        /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        private async Task PopupOpenedHandlerAsync(PopupOpenedEventArgs args)
+        {
+            await InvokeVoidAsync(_timePickerJsModule, _timePickerJsInProcessModule, "scrollToSelectedTime", [ID + POPUPS, DataId]).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -2418,7 +2444,7 @@ namespace Syncfusion.Blazor.Toolkit
 
             await UpdateInputAsync(true).ConfigureAwait(false);
             await ChangeTriggerAsync(args).ConfigureAwait(false);
-            if (IsListRender)
+            if (IsListRender && !IsDevice)
             {
                 await HidePopupAsync(args).ConfigureAwait(false);
             }

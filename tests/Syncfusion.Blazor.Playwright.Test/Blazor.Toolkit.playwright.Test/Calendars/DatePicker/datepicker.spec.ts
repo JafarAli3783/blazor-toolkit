@@ -41,8 +41,13 @@ test.describe('SfDatePicker - basic flows', () => {
     expect(value).toContain((dayText ?? '').trim());
 
     // clicking clear icon should remove the value
-    const clearIcon = page.locator('.e-close').first();
+    const clearIcon = page.locator('#wrapper-dp-basic .e-close');
     await expect(clearIcon).toHaveCount(1);
+    await input.press('Tab');
+    await expect(dateIcon).toBeFocused();
+    await dateIcon.press('Shift+Tab');
+    await expect(input).toBeFocused();
+    await expect(clearIcon).toBeVisible();
     await clearIcon.click();
     await page.waitForTimeout(100);
     const cleared = await input.inputValue();

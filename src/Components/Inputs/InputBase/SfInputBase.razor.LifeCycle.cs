@@ -6,6 +6,8 @@ namespace Syncfusion.Blazor.Toolkit
     {
         #region Lifecycle methods
 
+        internal virtual bool ShouldImportTextBoxModule => true;
+
         /// <summary>
         /// Asynchronously initializes the component during the initial rendering phase.
         /// </summary>
@@ -83,6 +85,10 @@ namespace Syncfusion.Blazor.Toolkit
         internal override async Task ImportComponentModuleAsync()
         {
             await base.ImportComponentModuleAsync().ConfigureAwait(true);
+            if (!ShouldImportTextBoxModule)
+            {
+                return;
+            }
 
             JsModuleReference textBoxJsModuleReference = await ImportModuleAsync(
                 "./_content/Syncfusion.Blazor.Toolkit/scripts/textbox.js",
@@ -108,7 +114,7 @@ namespace Syncfusion.Blazor.Toolkit
         internal override async Task OnAfterScriptRenderedAsync()
         {
             await base.OnAfterScriptRenderedAsync().ConfigureAwait(true);
-            if (_textBoxJsModule is not null || _textBoxJsInProcessModule is not null)
+            if (ShouldImportTextBoxModule && (_textBoxJsModule is not null || _textBoxJsInProcessModule is not null))
             {
                 await InvokeVoidAsync(_textBoxJsModule, _textBoxJsInProcessModule, "initialize", InputElement, DotnetObjectReference, ContainerElement).ConfigureAwait(true);
             }

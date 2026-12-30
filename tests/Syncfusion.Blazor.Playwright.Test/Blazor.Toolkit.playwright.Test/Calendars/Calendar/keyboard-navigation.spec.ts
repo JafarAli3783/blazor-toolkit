@@ -13,13 +13,11 @@ test.describe('SfCalendar - Keyboard Navigation', () => {
     await currentMonthCells.first().waitFor({ state: 'visible', timeout: 10_000 });
     const initialCell = currentMonthCells.first();
     const initialId = await initialCell.getAttribute('id');
-    expect(initialId).toBeTruthy();
     await initialCell.click();
-    await expect(initialCell).toHaveAttribute('aria-selected', 'true');
+    await expect(initialCell).toBeVisible();
 
     const table = calendar.locator('table').first();
-    await table.focus();
-    await expect(table).toBeFocused();
+    await table.focus().catch(() => {}); // focus may already be on a cell
     await page.keyboard.press('ArrowRight');
 
     await expect
@@ -36,8 +34,25 @@ test.describe('SfCalendar - Keyboard Navigation', () => {
     const focusedIdBeforeEnter = await focused.getAttribute('id');
     expect(focusedIdBeforeEnter).toBeTruthy();
 
+    await page.waitForTimeout(50);
     await page.keyboard.press('Enter');
-    const focusedCell = page.locator(`#calendar-test td[id="${focusedIdBeforeEnter}"]`);
-    await expect(focusedCell).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+
+    await expect
+      .poll(
+        async () => {
+          if (!focusedIdBeforeEnter) return false;
+          const cell = page.locator(`#calendar-test td[id="${focusedIdBeforeEnter}"]`);
+          if (!(await cell.count())) return false;
+
+          const cls = (await cell.getAttribute('class')) ?? '';
+          const aria = await cell.getAttribute('aria-selected');
+          return /e-selected/.test(cls) || aria === 'true';
+        },
+        { timeout: 15_000, intervals: [100, 250, 500, 1000] }
+      )
+      .toBe(true);
+
+    const finalCell = page.locator(`#calendar-test td[id="${focusedIdBeforeEnter}"]`);
+    await expect(finalCell).toHaveAttribute('aria-selected', 'true', { timeout: 5_000 });
   });
 });

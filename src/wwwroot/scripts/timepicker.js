@@ -180,57 +180,6 @@ var SfTimePicker = /** @class */ (function () {
             }
         };
         /**
-         * Renders and displays the TimePicker popup with time list
-         * @param {HTMLElement} popupElement - The popup element
-         * @param {HTMLElement} popupHolderEle - The popup holder element
-         * @param {object} openEventArgs - Open event arguments
-         * @param {object} options - Configuration options
-         * @returns {void}
-         */
-        SfTimePicker.prototype.renderPopup = function (popupElement, popupHolderEle, openEventArgs, options) {
-            this.options = options;
-            if (this.enableMask) this.maskObj.isPopupOpen = true;
-            this.popupHolder = popupHolderEle;
-            this.timeCollections = [];
-            this.listWrapper = popupHolderEle.querySelector('.' + POPUP_CONTENT) || document.querySelector('.' + POPUP_CONTENT);
-            this.getTimeCollection();
-            if (!sfBlazorToolkit.base.isNullOrUndefined(this.element.value)) {
-                this.removeSelection();
-                this.selectedElement = this.listWrapper.querySelector('li[data-value = "' + this.element.value + '"]');
-                this.updateSelection(this.selectedElement);
-            }
-            this.popupCreation(popupElement, options);
-            if (sfBlazorToolkit.base.Browser.isDevice) {
-                this.mobilePopupWrapper = sfBlazorToolkit.base.createElement('div', { className: MODEL_POPUP });
-                document.body.appendChild(this.mobilePopupWrapper);
-            }
-            var appendToElement = openEventArgs.appendTo === 'model' ? this.mobilePopupWrapper : document.body;
-            appendToElement.appendChild(this.popupWrapper);
-            if (this.popupWrapper) {
-                var popupListItem = this.popupWrapper.querySelectorAll('.' + LIST_CLASS);
-                if (popupListItem && popupListItem.length > 0) {
-                    for (var i = 0; i < popupListItem.length; i++) {
-                        sfBlazorToolkit.base.EventHandler.add(popupListItem[i], MOUSE_OVER, this.mouseOverHandler, this);
-                        sfBlazorToolkit.base.EventHandler.add(popupListItem[i], MOUSE_OUT, this.mouseOutHandler, this);
-                    }
-                }
-            }
-            this.setScrollPosition();
-            this.popupObj.refreshPosition(this.element);
-            var openAnimation = {
-                name: 'FadeIn',
-                duration: sfBlazorToolkit.base.Browser.isDevice ? 0 : OPEN_DURATION
-            };
-            if (this.options.zIndex === 1000) {
-                this.popupObj.show(new sfBlazorToolkit.Animation(openAnimation), this.element);
-            }
-            else {
-                this.popupObj.show(new sfBlazorToolkit.Animation(openAnimation), null);
-            }
-            this.setOverlayIndex(this.mobilePopupWrapper, this.popupObj.element, this.modal, sfBlazorToolkit.base.Browser.isDevice);
-            sfBlazorToolkit.base.EventHandler.add(document, 'mousedown touchstart', this.documentClickHandler, this);
-        };
-        /**
          * Collects all time values from list items
          * @returns {void}
          */
@@ -345,54 +294,6 @@ var SfTimePicker = /** @class */ (function () {
          * @param {object} options - Configuration options
          * @returns {void}
          */
-        SfTimePicker.prototype.popupCreation = function (popupElement, options) {
-            var _this = this;
-            this.popupWrapper = popupElement;
-            this.containerStyle = this.containerElement.getBoundingClientRect();
-            if (sfBlazorToolkit.base.Browser.isDevice) {
-                this.modal = sfBlazorToolkit.base.createElement('div', { className: '' + ROOT + ' ' + TIME_MODAL });
-                document.body.className += ' ' + OVERFLOW;
-                this.modal.style.display = 'block';
-                document.body.appendChild(this.modal);
-            }
-            this.popupObj = new sfBlazorToolkit.popups.Popup(this.popupWrapper, {
-                width: this.setPopupWidth(this.options.width),
-                relateTo: sfBlazorToolkit.base.Browser.isDevice ? document.body : this.containerElement,
-                position: sfBlazorToolkit.base.Browser.isDevice ? { X: 'center', Y: 'center' } : { X: 'left', Y: 'bottom' },
-                collision: sfBlazorToolkit.base.Browser.isDevice ? { X: 'fit', Y: 'fit' } : { X: 'flip', Y: 'flip' },
-                offsetY: OFFSET_VALUE,
-                targetType: 'relative',
-                enableRtl: options.enableRtl,
-                zIndex: options.zIndex,
-                open: function () {
-                    _this.popupWrapper.style.visibility = 'visible';
-                }, close: function () {
-                    _this.popupHolder.appendChild(_this.popupWrapper);
-                    if (_this.popupObj) {
-                        _this.popupObj.destroy();
-                    }
-                    if (!_this.isDisposed) {
-                        // eslint-disable-next-line @typescript-eslint/no-empty-function
-                        _this.dotNetRef.invokeMethodAsync(CLOSE_POPUP).catch(function () { });
-                    }
-                    _this.popupObj = null;
-                }, targetExitViewport: function () {
-                    if (!sfBlazorToolkit.base.Browser.isDevice && !_this.isDisposed) {
-                        _this.dotNetRef.invokeMethodAsync(HIDE_POPUP, null);
-                    }
-                }
-            });
-            if (!sfBlazorToolkit.base.Browser.isDevice) {
-                this.popupObj.collision = { X: 'none', Y: 'flip' };
-            }
-            if (this.popupWrapper.classList.contains('e-popup-expand')) {
-                this.popupObj.element.style.maxHeight = '100%';
-                this.popupObj.element.style.width = '100%';
-            }
-            else {
-                this.popupObj.element.style.maxHeight = POPUP_DIMENSION;
-            }
-        };
         /**
          * Closes the TimePicker popup
          * @param {object} closeEventArgs - Close event arguments
@@ -403,6 +304,12 @@ var SfTimePicker = /** @class */ (function () {
             this.options = options;
             if (this.enableMask) this.maskObj.isPopupOpen = false;
             sfBlazorToolkit.base.removeClass(document.body, OVERFLOW);
+            var popupElement = document.getElementById(this.popupId);
+            var popupListItems = popupElement ? popupElement.querySelectorAll('.' + LIST_CLASS) : [];
+            for (var index = 0; index < popupListItems.length; index++) {
+                sfBlazorToolkit.base.EventHandler.remove(popupListItems[index], MOUSE_OVER, this.mouseOverHandler);
+                sfBlazorToolkit.base.EventHandler.remove(popupListItems[index], MOUSE_OUT, this.mouseOutHandler);
+            }
             this.closeEventCallback(closeEventArgs);
         };
         /**
@@ -462,61 +369,39 @@ var SfTimePicker = /** @class */ (function () {
             return width;
         };
         /**
-         * Callback handler for popup close event
-         * @param {object} eventArgs - Event arguments
+         * Records whether the time list is open. Called by the component on every open and close that it commits.
+         * @param {boolean} isOpen - True when the time list is open
+         * @param {string} popupId - Id of the SfPopup root that holds the time list
          * @returns {void}
          */
-        SfTimePicker.prototype.closeEventCallback = function (eventArgs) {
-            var preventArgs = eventArgs;
-            if (this.isPopupOpen() && !preventArgs.cancel && this.popupObj) {
-                var animModel = {
-                    name: 'FadeOut',
-                    duration: ANIMATION_DURATION,
-                    delay: 0
-                };
-                if (this.popupWrapper) {
-                    var popupListItem = this.popupWrapper.querySelectorAll('.' + LIST_CLASS);
-                    if (popupListItem && popupListItem.length > 0) {
-                        for (var i = 0; i < popupListItem.length; i++) {
-                            sfBlazorToolkit.base.EventHandler.remove(popupListItem[i], MOUSE_OVER, this.mouseOverHandler);
-                            sfBlazorToolkit.base.EventHandler.remove(popupListItem[i], MOUSE_OUT, this.mouseOutHandler);
-                        }
-                    }
-                }
-                this.popupObj.hide(new sfBlazorToolkit.Animation(animModel));
+        SfTimePicker.prototype.setListOpen = function (isOpen, popupId) {
+            this.isListOpen = isOpen;
+            this.popupId = popupId;
+            if (this.enableMask) this.maskObj.isPopupOpen = isOpen;
+            if (isOpen) {
+                sfBlazorToolkit.base.EventHandler.add(document, 'mousedown touchstart', this.documentClickHandler, this);
             }
-            if (sfBlazorToolkit.base.Browser.isDevice) {
-                if (this.modal) {
-                    this.modal.style.display = 'none';
-                    this.modal.outerHTML = '';
-                    this.modal = null;
-                }
-                if (!sfBlazorToolkit.base.isNullOrUndefined(this.mobilePopupWrapper)) {
-                    this.mobilePopupWrapper.remove();
-                    this.mobilePopupWrapper = null;
-                }
+            else {
+                sfBlazorToolkit.base.EventHandler.remove(document, 'mousedown touchstart', this.documentClickHandler);
             }
-            sfBlazorToolkit.base.EventHandler.remove(document, 'mousedown touchstart', this.documentClickHandler);
         };
         /**
-         * Checks if popup is currently open
-         * @returns {boolean} True if popup is open
+         * Checks if the time list is open, from the state that the component records
+         * @returns {boolean} True if the time list is open
          */
         SfTimePicker.prototype.isPopupOpen = function () {
-            if (!sfBlazorToolkit.base.isNullOrUndefined(this.popupObj) && this.popupObj.element.classList.contains(POPUP)) {
-                return true;
-            }
-            return false;
+            return this.isListOpen === true;
         };
         /**
-         * Handles document click events to close popup on outside click
+         * Handles document click events to close the time list on outside click
          * @param {MouseEvent|TouchEvent} event - The event object
          * @returns {void}
          */
         SfTimePicker.prototype.documentClickHandler = function (event) {
             var target = event.target;
-            if ((!sfBlazorToolkit.base.isNullOrUndefined(this.popupObj) && (this.containerElement.contains(target) ||
-                (this.popupObj.element && this.popupObj.element.contains(target)))) && event.type !== 'touchstart') {
+            var popupElement = document.getElementById(this.popupId);
+            if (this.isPopupOpen() && popupElement && (this.containerElement.contains(target) ||
+                popupElement.contains(target)) && event.type !== 'touchstart') {
                 event.preventDefault();
             }
             var clearElement = this.containerElement.querySelector('.e-close');
@@ -529,18 +414,21 @@ var SfTimePicker = /** @class */ (function () {
             }
         };
         /**
-         * Sets z-index for modal overlay on mobile devices
-         * @param {HTMLElement} popupWrapper - The popup wrapper element
-         * @param {HTMLElement} timePopupElement - The time popup element
-         * @param {HTMLElement} modal - The modal element
-         * @param {boolean} isDevice - Whether on mobile device
+         * Callback handler for popup close event
+         * @param {object} eventArgs - Event arguments
          * @returns {void}
          */
-        SfTimePicker.prototype.setOverlayIndex = function (popupWrapper, timePopupElement, modal, isDevice) {
-            if (isDevice && !sfBlazorToolkit.base.isNullOrUndefined(timePopupElement) && !sfBlazorToolkit.base.isNullOrUndefined(modal) && !sfBlazorToolkit.base.isNullOrUndefined(popupWrapper)) {
-                var index = parseInt(timePopupElement.style.zIndex, 10) ? parseInt(timePopupElement.style.zIndex, 10) : 1000;
-                modal.style.zIndex = (index - 1).toString();
-                popupWrapper.style.zIndex = index.toString();
+        SfTimePicker.prototype.closeEventCallback = function (eventArgs) {
+            if (sfBlazorToolkit.base.Browser.isDevice) {
+                if (this.modal) {
+                    this.modal.style.display = 'none';
+                    this.modal.outerHTML = '';
+                    this.modal = null;
+                }
+                if (!sfBlazorToolkit.base.isNullOrUndefined(this.mobilePopupWrapper)) {
+                    this.mobilePopupWrapper.remove();
+                    this.mobilePopupWrapper = null;
+                }
             }
         };
         /**
@@ -597,7 +485,7 @@ var SfTimePicker = /** @class */ (function () {
             if (!this.isDisposed) {
                 this.dotNetRef.invokeMethodAsync('KeyboardHandlerAsync', eventArgs, inputElement.value);
             }
-            if ((event.action === 'enter' && !sfBlazorToolkit.base.isNullOrUndefined(this.popupObj) && document.body.contains(this.popupObj.element))) {
+            if (event.action === ENTER_ACTION && this.isPopupOpen()) {
                 event.preventDefault();
             }
         };
@@ -646,8 +534,6 @@ var SfTimePicker = /** @class */ (function () {
             this.keyConfigure = null;
             this.listWrapper = null;
             this.popupWrapper = null;
-            this.popupHolder = null;
-            this.popupObj.relateTo = null;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             window.sfBlazorToolkit.base.disposeWindowsInstance(this.dataId);
         };
@@ -691,6 +577,54 @@ export function initialize(dataId, containerElement, element, dotnetRef, options
 }
 
 /**
+ * Resolves the width required by the time-list popup when it must match its input container.
+ * @param {string} dataId - Component instance identifier
+ * @param {string|null} width - Optional percentage width to resolve against the input container
+ * @returns {string} The resolved CSS width in pixels
+ */
+export function resolveTimeListPopupWidth(dataId, width) {
+    var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
+    if (!instance || !instance.containerElement) {
+        throw new Error('Cannot resolve time-list popup width because the picker container is unavailable.');
+    }
+    var containerWidth = instance.containerElement.getBoundingClientRect().width;
+    var popupWidth = width && width.indexOf('%') > -1
+        ? containerWidth * parseFloat(width) / 100
+        : containerWidth;
+    return popupWidth + 'px';
+}
+
+/**
+ * Binds the time-list hover handlers and scrolls the selected item into view.
+ * @param {string} popupId - The id of the SfPopup root hosting the time list
+ * @param {string} dataId - The TimePicker component instance identifier
+ * @returns {void}
+ */
+export function scrollToSelectedTime(popupId, dataId) {
+    var popupElement = document.getElementById(popupId);
+    var scroller = popupElement ? popupElement.querySelector('.e-popup-content') : null;
+    var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
+    if (scroller && instance) {
+        var popupListItems = scroller.querySelectorAll('.' + LIST_CLASS);
+        for (var index = 0; index < popupListItems.length; index++) {
+            sfBlazorToolkit.base.EventHandler.add(popupListItems[index], MOUSE_OVER, instance.mouseOverHandler, instance);
+            sfBlazorToolkit.base.EventHandler.add(popupListItems[index], MOUSE_OUT, instance.mouseOutHandler, instance);
+        }
+    }
+    var selected = scroller ? scroller.querySelector('.' + LIST_CLASS + '.' + SELECTED) : null;
+    if (!selected) {
+        return;
+    }
+    var nextEle = selected.nextElementSibling;
+    var height = nextEle ? nextEle.offsetTop : selected.offsetTop;
+    var liHeight = selected.getBoundingClientRect().height;
+    var listHeight = Math.min(parseInt(POPUP_DIMENSION, 10), popupElement.getBoundingClientRect().height);
+    scroller.scrollTop = (height + selected.offsetTop) > listHeight
+        ? (nextEle ? (height - (listHeight / HALF_POSITION + liHeight / HALF_POSITION)) : height)
+        : 0;
+}
+
+/**
  * Creates mask for existing TimePicker instance
  * @param {string} dataId - Component instance identifier
  * @param {object} options - Configuration options
@@ -716,18 +650,16 @@ export function updateCurrentValue(dataId, currentValueAsString) {
 }
 
 /**
- * Renders the popup for TimePicker instance
+ * Records the open state of the time list for TimePicker instance
  * @param {string} dataId - Component instance identifier
- * @param {HTMLElement} popupElement - Popup element
- * @param {HTMLElement} popupHolderEle - Popup holder
- * @param {object} openEventArgs - Open event arguments
- * @param {object} options - Configuration options
+ * @param {boolean} isOpen - True when the time list is open
+ * @param {string} popupId - Id of the SfPopup root that holds the time list
  * @returns {void}
  */
-export function renderPopup(dataId, popupElement, popupHolderEle, openEventArgs, options) {
+export function setListOpen(dataId, isOpen, popupId) {
     var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
-    if (!sfBlazorToolkit.base.isNullOrUndefined(instance) && popupElement && popupHolderEle) {
-        instance.renderPopup(popupElement, popupHolderEle, openEventArgs, options);
+    if (!sfBlazorToolkit.base.isNullOrUndefined(instance)) {
+        instance.setListOpen(isOpen, popupId);
     }
 }
 
@@ -814,19 +746,11 @@ export function removeFloatLabelSize(dataId) {
 /**
  * Destroys TimePicker instance and cleans up resources
  * @param {string} dataId - Component instance identifier
- * @param {HTMLElement} popupElement - Popup element
- * @param {HTMLElement} popupHolderEle - Popup holder
- * @param {object} closeEventArgs - Close event arguments
- * @param {object} options - Configuration options
  * @returns {void}
  */
-export function destroy(dataId, popupElement, popupHolderEle, closeEventArgs, options) {
+export function destroy(dataId) {
     var instance = window.sfBlazorToolkit.base.getCompInstance(dataId);
     if (!sfBlazorToolkit.base.isNullOrUndefined(instance)) {
-        if (popupElement && popupElement instanceof HTMLElement && popupHolderEle) {
-            instance.isDisposed = true;
-            instance.closePopup(closeEventArgs, options);
-        }
         instance.destroy();
     }
 }

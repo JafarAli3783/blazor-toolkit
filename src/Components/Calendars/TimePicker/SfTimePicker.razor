@@ -47,37 +47,40 @@
         }
         @ChildContent
 
-        @if (this.ShowPopupList)
-        {
-            <div @ref="@PopupHolderEle" class="e-timepicker e-popup-holder" id="@(ID)_popupholder">
-                <div @ref="@PopupElement" class="@RootClass @PopupContainer @POPUP" id="@(ID)_popup" aria-label="@Localizer["Timepicker"]"
-                     aria-modal='@(IsDevice && !IsExtendedDevicePopup() ? "true" : null)' role="dialog">
-                    @if (this.IsDevice && this.IsExtendedDevicePopup())
-                    {
-                        <div class="@MODELHEADER">
-                            <button type="button" class="e-popup-close" aria-label="@Localizer["Close"]" title="@Localizer["Close"]" @onclick="@PopupCloseHandlerAsync"></button>
-                            <span class="e-model-title">Select time</span>
-                        </div>
-                    }
-                    <div class="@POPUP_CONTENT">
-                        @if (this.ListData is not null && this.ListData.Count > 0)
-                        {
-                            <ul class="e-list-parent e-ul" role="listbox" aria-label="popup" tabindex="0">
-                                @for (int i = 0; i < ListData.Count; i++)
-                                {
-                                    var item = ListData[i];
-                                    var itemId = $"{ID}_{i}";
-                                    <li class="@item.ListClass" @key="@item" role="option" data-value="@item.ItemData" id="@itemId"
-                                        @onclick="@((e) => ListItemClickAsync(item, e))">
-                                        @item.ItemData
-                                    </li>
-                                }
-                            </ul>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
+    </CascadingValue>
 
+    <CascadingValue Value="@this">
+        @if (this.IsDevice)
+        {
+            <SfPopup ZIndex="@ZIndex" Id="@(ID + POPUPS)" Visible="@ShowPopupList" Placement="PopupPlacement.Center" Role="dialog" AriaLabel="@Localizer["Timepicker"]" HtmlAttributes="@DevicePopupAttributes" CssClass="@(RootClass + " " + DevicePopupClass + " " + POPUP)" Width="@PopupWidth" WidthMode="PopupWidthMode.MatchAnchor" MaxHeight="@POPUP_DIMENSION" Opened="@PopupOpenedHandlerAsync" ShowBackdrop="true" InitialFocusBehavior="InitialFocusBehavior.None" DismissOnOutsideClick="false" CloseOnEscape="false">
+                @ListBody
+            </SfPopup>
+        }
+        else
+        {
+            <SfPopup ZIndex="@ZIndex" Id="@(ID + POPUPS)" Visible="@ShowPopupList" Anchor="@PopupAnchor.FromElement(ContainerElement)" Placement="PopupPlacement.BottomStart" Distance="4" Collision="PopupCollision.FlipFit" Width="@PopupWidth" WidthMode="PopupWidthMode.MatchAnchor" MaxHeight="@POPUP_DIMENSION" Opened="@PopupOpenedHandlerAsync" Role="dialog" AriaLabel="@Localizer["Timepicker"]" HtmlAttributes="@_popupRootAttributes" CssClass="@(RootClass + " " + PopupContainer + " " + POPUP + " e-timepicker-sfpopup")" InitialFocusBehavior="InitialFocusBehavior.None" DismissOnOutsideClick="false" CloseOnEscape="false">
+                @ListBody
+            </SfPopup>
+        }
     </CascadingValue>
 </SfInputBase>
+
+@code {
+    private RenderFragment ListBody =>
+        @<div class="@POPUP_CONTENT">
+            @if (this.ListData is not null && this.ListData.Count > 0)
+            {
+                <ul class="e-list-parent e-ul" role="listbox" aria-label="popup" tabindex="0">
+                    @for (int i = 0; i < ListData.Count; i++)
+                    {
+                        var item = ListData[i];
+                        var itemId = $"{ID}_{i}";
+                        <li class="@item.ListClass" @key="@item" role="option" data-value="@item.ItemData" id="@itemId"
+                            @onclick="@((e) => ListItemClickAsync(item, e))">
+                            @item.ItemData
+                        </li>
+                    }
+                </ul>
+            }
+        </div>;
+}

@@ -4,6 +4,8 @@
 
 @using Microsoft.AspNetCore.Components.Forms
 
+<span id="interactive-ready" data-ready="@(_interactiveReady ? "true" : "false")" hidden></span>
+
 <h3>DateTimePicker Test Page</h3>
 
 <div id="wrapper-dtp-basic">
@@ -67,6 +69,8 @@
 </div>
 
 @code {
+    private bool _interactiveReady;
+
     private DateTime? initialValue = new DateTime(2025, 5, 15, 14, 30, 0);
     private DateTime minDateTime = new DateTime(2022, 1, 1, 9, 0, 0);
     private DateTime maxDateTime = new DateTime(2026, 12, 31, 18, 0, 0);
@@ -74,6 +78,17 @@
     private DateTime maxTime = new DateTime(2024, 1, 1, 18, 0, 0);
     private FormModel formModel = new FormModel();
     private string formResult = string.Empty;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _interactiveReady = true;
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
 
     private void OnSubmit()
     {

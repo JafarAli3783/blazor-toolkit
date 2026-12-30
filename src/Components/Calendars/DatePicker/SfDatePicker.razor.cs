@@ -58,18 +58,6 @@ namespace Syncfusion.Blazor.Toolkit
         protected string CalendarClass { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the popupElement.
-        /// </summary>
-        /// <exclude/>
-        protected ElementReference PopupElement { get; set; }
-
-        /// <summary>
-        /// Gets or sets the popupHolderEle.
-        /// </summary>
-        /// <exclude/>
-        protected ElementReference PopupHolderEle { get; set; }
-
-        /// <summary>
         /// Gets or sets the modelYear.
         /// </summary>
         /// <exclude/>
@@ -98,6 +86,8 @@ namespace Syncfusion.Blazor.Toolkit
         /// <exclude/>
         protected bool IsCalendarRendered { get; set; }
 
+        private long _calendarRenderGeneration;
+
         /// <summary>
         /// Gets or sets the popupEventArgs.
         /// </summary>
@@ -115,6 +105,23 @@ namespace Syncfusion.Blazor.Toolkit
         /// </summary>
         /// <exclude/>
         protected bool ShowPopupCalendar { get; set; }
+
+        /// <summary>
+        /// Gets the root attributes of the desktop calendar popup. The legacy popup was appended to the body, so its root is
+        /// always left to right; this keeps the physical left alignment in right-to-left pages.
+        /// </summary>
+        /// <exclude/>
+        private readonly Dictionary<string, object> _popupRootAttributes = new() { ["dir"] = "ltr" };
+
+        /// <summary>Root attributes of the device surface: the legacy dialog is modal unless it is the extended popup.</summary>
+        protected Dictionary<string, object> DevicePopupAttributes => IsExtendedDevicePopup()
+            ? new() { ["dir"] = "ltr" }
+            : new() { ["dir"] = "ltr", ["aria-modal"] = "true" };
+
+        /// <summary>Root class of the device surface: the full-screen class is applied from the current device state.</summary>
+        protected string DevicePopupClass => IsDevice && FullScreen
+            ? SfBaseUtils.AddClass(PopupContainer ?? string.Empty, POPUPEXPAND)
+            : PopupContainer ?? string.Empty;
 
         /// <summary>
         /// Gets or sets the previousElementValue.
@@ -343,6 +350,7 @@ namespace Syncfusion.Blazor.Toolkit
 
         internal void SetPopupVisibility(bool args)
         {
+            _calendarRenderGeneration++;
             ShowPopupCalendar = args;
         }
 
@@ -854,11 +862,24 @@ namespace Syncfusion.Blazor.Toolkit
             }
             IsCalendarRender = false;
             SetPopupVisibility(false);
-            UpdateDateTimePopupState(false);
-            _ = SfBaseUtils.UpdateDictionary(ARIAEXPANDED, FALSE, InputHtmlAttributes);
-            _ = InputHtmlAttributes.Remove(ARIAACTIVEDESCENDANT);
-            _ = InputHtmlAttributes.Remove(ARIA_OWN);
+            if (!IsStaleCloseReport())
+            {
+                UpdateDateTimePopupState(false);
+                _ = SfBaseUtils.UpdateDictionary(ARIAEXPANDED, FALSE, InputHtmlAttributes);
+                _ = InputHtmlAttributes.Remove(ARIAACTIVEDESCENDANT);
+                _ = InputHtmlAttributes.Remove(ARIA_OWN);
+            }
             await Task.CompletedTask.ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Determines whether a close report from the client must leave the popup state unchanged.
+        /// </summary>
+        /// <returns>A <c>bool</c> value that is <c>true</c> when the report belongs to a surface that was already replaced.</returns>
+        /// <exclude/>
+        protected virtual bool IsStaleCloseReport()
+        {
+            return false;
         }
 
         /// <summary>
@@ -871,9 +892,20 @@ namespace Syncfusion.Blazor.Toolkit
             if (ShowPopupCalendar && IsCalendarRendered)
             {
                 IsCalendarRendered = false;
+                long renderGeneration = _calendarRenderGeneration;
                 DatePickerClientProps<TValue> options = GetClientProperties();
-                await InvokeVoidAsync(_datePickerJsModule, _datePickerJsInProcessModule, "renderPopup", [DataId, PopupElement, PopupHolderEle, PopupEventArgs, options]).ConfigureAwait(true);
-                IsCalendarRender = true;
+                bool initialized = await InvokeAsync<bool>(
+                    _datePickerJsModule,
+                    _datePickerJsInProcessModule,
+                    "renderCalendar",
+                    [DataId, ID + POPUPS, options]).ConfigureAwait(true);
+                if (renderGeneration != _calendarRenderGeneration || !ShowPopupCalendar)
+                {
+                    return;
+                }
+
+                IsCalendarRender = initialized;
+                IsCalendarRendered = !initialized;
             }
         }
 
@@ -1219,6 +1251,9 @@ namespace Syncfusion.Blazor.Toolkit
         /// Method which checks whether the CssClass contains expandable mobile popup class.
         /// </summary>
         /// <exclude/>
+        internal override bool TodayButtonLeadsHeader => IsExtendedDevicePopup();
+
+        /// <summary>Gets a value indicating whether the device popup is the full-screen (extended) layout.</summary>
         protected bool IsExtendedDevicePopup()
         {
             return IsDevice && !string.IsNullOrEmpty(PopupContainer) && PopupContainer.Contains(POPUPEXPAND, StringComparison.Ordinal);
@@ -1350,8 +1385,6 @@ namespace Syncfusion.Blazor.Toolkit
                             await Task.Delay(POPUP_HIDE_DELAY_MS).ConfigureAwait(false);
                         }
                         await SetReadOnlyFocusAsync().ConfigureAwait(false);
-                        // Delay to allow focus transition animations to complete before opening popup
-                        await Task.Delay(FOCUS_TRANSITION_DELAY_MS).ConfigureAwait(false);
                         await OpenPopupAsync().ConfigureAwait(false);
                         ContainerClass = SfBaseUtils.AddClass(ContainerClass.Trim(), INPUTFOCUS);
                         if (DateIcon is not null)

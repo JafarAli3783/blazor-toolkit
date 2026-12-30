@@ -132,6 +132,16 @@ namespace Syncfusion.Blazor.Toolkit
         internal bool IsFirstResource { get; set; } = true;
 
         /// <summary>
+        /// Gets the completion source that finishes when device-mode detection has completed (or failed) for this circuit.
+        /// </summary>
+        /// <remarks>
+        /// Components that choose a popup surface by device mode await <see cref="TaskCompletionSource{TResult}.Task"/>
+        /// before reading <see cref="IsDeviceMode"/>, so an open request made before detection finishes does not pick the desktop surface.
+        /// </remarks>
+        /// <exclude />
+        internal TaskCompletionSource<bool> DeviceModeReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
         /// Gets or sets a value indicating whether this is the first component inheriting
         /// from <see cref="SfBaseComponent"/> to render in the current application lifecycle.
         /// </summary>

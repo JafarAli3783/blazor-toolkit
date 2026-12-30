@@ -1,0 +1,51 @@
+@page "/picker-visual-baseline"
+
+@using Syncfusion.Blazor.Toolkit;
+
+<h3>Picker visual baseline (fixed data)</h3>
+
+<div id="wrapper-ltr" dir="ltr">
+  <div id="vis-dp-ltr-wrap" class="vis-item">
+    <SfDatePicker TValue="DateTime?" Id="vis-dp-ltr" Value="FixedDate" Min="MinDate" Max="MaxDate" Format="MM/dd/yyyy" Width="280px" />
+  </div>
+  <div id="vis-tp-ltr-wrap" class="vis-item">
+    <SfTimePicker TValue="DateTime?" Id="vis-tp-ltr" Value="FixedDate" Step="30" Width="280px" />
+  </div>
+  <div id="vis-dtp-ltr-wrap" class="vis-item">
+    <SfDateTimePicker TValue="DateTime?" Id="vis-dtp-ltr" Value="FixedDate" Min="MinDate" Max="MaxDate" Step="30" Width="280px" OnFocus="OnDateTimePickerFocus" OnBlur="OnDateTimePickerBlur" />
+    <div hidden id="vis-dtp-ltr-focus-events">
+      <span id="vis-dtp-ltr-focus-count">@_dateTimePickerFocusCount</span>
+      <span id="vis-dtp-ltr-blur-count">@_dateTimePickerBlurCount</span>
+    </div>
+  </div>
+  <div id="vis-dp-full-wrap" class="vis-item">
+    <SfDatePicker TValue="DateTime?" Id="vis-dp-full" Value="FixedDate" Min="MinDate" Max="MaxDate" Format="MM/dd/yyyy" Width="280px" FullScreen="true" />
+  </div>
+  <div id="vis-tp-full-wrap" class="vis-item">
+    <SfTimePicker TValue="DateTime?" Id="vis-tp-full" Value="FixedDate" Step="30" Width="280px" FullScreen="true" />
+  </div>
+</div>
+
+<div id="wrapper-rtl" dir="rtl">
+  <div id="vis-dp-rtl-wrap" class="vis-item">
+    <SfDatePicker TValue="DateTime?" Id="vis-dp-rtl" Value="FixedDate" Min="MinDate" Max="MaxDate" Format="MM/dd/yyyy" Width="280px" />
+  </div>
+  <div id="vis-tp-rtl-wrap" class="vis-item">
+    <SfTimePicker TValue="DateTime?" Id="vis-tp-rtl" Value="FixedDate" Step="30" Width="280px" />
+  </div>
+  <div id="vis-dtp-rtl-wrap" class="vis-item">
+    <SfDateTimePicker TValue="DateTime?" Id="vis-dtp-rtl" Value="FixedDate" Min="MinDate" Max="MaxDate" Step="30" Width="280px" />
+  </div>
+</div>
+
+@code {
+    private static readonly DateTime FixedDate = new DateTime(2024, 5, 15, 10, 30, 0);
+    private static readonly DateTime MinDate = new DateTime(2024, 1, 1);
+    private static readonly DateTime MaxDate = new DateTime(2024, 12, 31);
+    private int _dateTimePickerFocusCount;
+    private int _dateTimePickerBlurCount;
+
+    private void OnDateTimePickerFocus(Syncfusion.Blazor.Toolkit.FocusEventArgs args) => _dateTimePickerFocusCount++;
+
+    private void OnDateTimePickerBlur(Syncfusion.Blazor.Toolkit.BlurEventArgs args) => _dateTimePickerBlurCount++;
+}

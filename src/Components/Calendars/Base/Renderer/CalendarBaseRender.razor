@@ -5,6 +5,10 @@
 @typeparam TValue
 @inherits CalendarBase<TValue>
 
+@if (this.Parent is not null && this.Parent.ShowTodayButton && this.Parent.TodayButtonLeadsHeader)
+{
+    @TodayFooter
+}
 <div class="@this.ContentHeader">
     <button type="button" tabindex="0" class="@TitleClass" aria-atomic="true" aria-label="@(Localizer["CalendarViewTitle"] + " " + (CultureInfo.CurrentCulture.TextInfo.ToTitleCase(this.HeaderTitle ?? string.Empty)))" @onclick="@NavigateTitleAsync">@(CultureInfo.CurrentCulture.TextInfo.ToTitleCase(this.HeaderTitle ?? string.Empty))</button>
     <div class="@ICON_CONTAINER">
@@ -137,9 +141,13 @@ else if (this.IsDeviceMode && this.IsCellClicked)
     InvokeVoidAsync(Parent!._animationJsModule!, Parent._animationJsInProcessModule!, "animate", new object[] { this.TableBodyEle, this.Animate }).ConfigureAwait(true);
     this.IsCellClicked = false;
 }
-@if ( this.Parent is not null && this.Parent.ShowTodayButton)
+@if (this.Parent is not null && this.Parent.ShowTodayButton && !this.Parent.TodayButtonLeadsHeader)
 {
-    <div class="@FOOTER">
+    @TodayFooter
+}
+
+@code {
+    private RenderFragment TodayFooter => @<div class="@FOOTER">
         <button tabindex="0" role="button" type="button" aria-label="@this.TodayEleContent" class="@this.TodayEleClass" @onclick="@TodayButtonClickAsync" @onkeydown="@TodayButtonKeyDownAsync">@this.TodayEleContent</button>
-    </div>
+    </div>;
 }
